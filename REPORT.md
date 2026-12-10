@@ -50,6 +50,7 @@ Lab tool: `pi -e ~/pi-lab/update-lab/wire-probe.ts` with `WIRE_PROBE_OUT=/tmp/wi
 Removed since the original install: `@vanillagreen/pi-claude-bridge`, `@tintinweb/pi-subagents`, `pi-workspace-history`, `@plannotator/pi-extension`, the hand-rolled `plan-billing` extension (archive deleted), `gsd-pi`, `lsp-exit` (2026-11-09: pi-lens 4.4.9 fixed the exit hang upstream; dev copy `wip/lsp-exit/`).
 
 ## Open items
+- **Next session with usage: the trim pass first** (the owner 2026-12-10, "trim first then"; source: claude.dev "Unhobbling agent harnesses"). (1) DO.md and FIND.md as goal, reasons and done criteria, about half their 11.5k chars: drop DO.md step 4's check list and the fixed step order; (2) comment rule "match the surrounding comment density", `FG_COMMENT_MODEL=off` for one trial day; (3) the runner writes `.pi/agents/reviewer.md` with `enabled: false` into the worktree (28 in-session reviewer calls a week; the runner's own review reads the global file by path); (4) a problem-report file for unattended sessions, read by the harness review; (5) one day before/after: failed first reviews, cost per session. Also pending: the loop merges lab/b-P9 then lab/b-P7 (+3 GPT findings, `~/lab/gpt/P7b.md`).
 
 Reviewed 2026-09-23.
 
