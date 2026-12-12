@@ -43,7 +43,7 @@ Public repo: `~/pi-lab` is `github.com/SlanyCukr/pi-lab` (since 2026-10-05; no l
 
 Browser UI: `@agegr/pi-web` 0.22.2 (pins pi 1.10.0, the same version as the CLI; installed 2026-12-12 by `wip/pi-update-1.10/switch-web.sh`, which puts 0.18.0 back when the new version does not answer: its result is in `wip/pi-update-1.10/web-verify.log`), user service `~/.config/systemd/user/pi-web.service` on `127.0.0.1:30141`,
 public through a Cloudflare tunnel since 2026-10-04 (URL in `AGENTS.override.md`, not in git); password in `~/.config/pi-web/env`. See "Decisions: pi-web".
-find-gaps loop and board: user units on the Pi; host details in `AGENTS.override.md`. V2 (`wip/find-gaps/V2.md`): finder, implementer, fresh reviewer. Since 2026-12-12 the loop service overrides the defaults above: `FG_ONLY_MODEL=openai/gpt-6.3-astra` for every role and Explore, no GLM or advisor. The pin persists across starts. The 24-hour deadline limits new cycles, not work already in progress. Boot resumes only interrupted default runs. The loop service gets up to two CPU equivalents and a soft 5 GiB RAM limit. Within that budget a read-only finder can prepare leads while the implementer finishes one reader task. Review follows the batch immediately. See `wip/find-gaps/V2.md`.
+find-gaps loop and board: user units on the Pi; host details in `AGENTS.override.md`. V2 (`wip/find-gaps/V2.md`): finder, implementer, fresh reviewer. Since 2026-12-12 the loop service overrides the defaults above: `FG_ONLY_MODEL=openai/gpt-6.3-astra` for every role and Explore, no GLM or advisor. The pin persists across starts. The 24-hour deadline limits new cycles, not work already in progress. Boot resumes only interrupted default runs. The loop service gets up to two CPU equivalents and a soft 5 GiB RAM limit. Within that budget a read-only finder can prepare leads while the implementer finishes one reader task. Review follows the batch immediately. Routine backend checks use the revision's `make typecheck`; full checks and older app-only ty revisions also run strict Pyright. See `wip/find-gaps/V2.md`.
 
 Lab tool: `pi -e ~/pi-lab/update-lab/wire-probe.ts` with `WIRE_PROBE_OUT=/tmp/wire.jsonl` logs each Anthropic request body (no headers); diff two runs for prompt-cache changes.
 
@@ -126,7 +126,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 ## Decisions and why
 
-- **Find-gaps trial** (2026-12-12): a short session is not evidence that the queue is empty. Refill once, then take verified work. The old two-hour timer deferred an 82-minute batch, so review each finished journey immediately. Parallel discovery supplies leads only. Reuse fast Pyright only with unchanged Python inputs and tools. Measure independently verified outcomes on main separately from deploys, handoffs and journey scores. Recheck the deadline before starting a cycle because a pending review may have crossed it. A service-specific drop-in keeps Astra on board and boot starts without changing other projects. The reviewer still gets a fresh context. Count quota failures separately from completed cycles.
+- **Find-gaps trial** (2026-12-12): a short session is not evidence that the queue is empty. Refill once, then take verified work. The old two-hour timer deferred an 82-minute batch, so review each finished journey immediately. Parallel discovery supplies leads only. Full-scope ty took 6–18 s here. Remove the special Pyright cache; keep independent strict checks in CI. Measure independently verified outcomes on main separately from deploys, handoffs and journey scores. Recheck the deadline before starting a cycle because a pending review may have crossed it. A service-specific drop-in keeps Astra on board and boot starts without changing other projects. The reviewer still gets a fresh context. Count quota failures separately from completed cycles.
 
 ### Models and roles
 
@@ -226,6 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-12 — Loop: use ty for application, tests and scripts together once the tested revision supports it. Keep strict Pyright on earlier revisions and full runs. 105 runner checks passed.
 - 2026-12-12 — Journey-based batches, read-only discovery alongside implementation, immediate review, fast Pyright reuse and delivery reporting. 105 runner checks passed. Trial deadline and weekly deployment unchanged.
 - 2026-12-12 — Rechecked the deadline and STOP after pending reviews; a simulated two-hour review used to start another cycle past a one-hour limit.
 - 2026-12-12 — Removed partial-batch waiting; 101 checks passed. Applied CPUQuota=200% and MemoryHigh=5G to the live service and future starts.
