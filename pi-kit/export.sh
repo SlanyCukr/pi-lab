@@ -52,8 +52,8 @@ awk -v h="\"$HOME/" '
 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8").replace(/^\s*\/\/.*$/gm, ""))' "$PERM_OUT" \
   || { echo "export.sh: permission config is not valid JSONC after filtering" >&2; exit 1; }
 
-# Settings: drop per-machine state (UI state, pi's install identifier)
-jq 'del(.lastChangelogVersion, .deviceId)' "$A/settings.json" > "$OUT/.pi/agent/settings.json"
+# Per-model reserves depend on local window sizes in models.json, which the kit omits.
+jq 'del(.lastChangelogVersion, .deviceId, .compaction.modelOverrides)' "$A/settings.json" > "$OUT/.pi/agent/settings.json"
 cp "$A/web-search.json" "$OUT/.pi/agent/"
 cp "$A/npm/package.json" "$OUT/.pi/agent/npm/"
 
