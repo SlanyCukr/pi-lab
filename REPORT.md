@@ -43,7 +43,7 @@ Public repo: `~/pi-lab` is `github.com/SlanyCukr/pi-lab` (since 2026-10-05; no l
 
 Browser UI: `@agegr/pi-web` 0.22.2 (pins pi 1.10.0, the same version as the CLI; installed 2026-12-12 by `wip/pi-update-1.10/switch-web.sh`, which puts 0.18.0 back when the new version does not answer: its result is in `wip/pi-update-1.10/web-verify.log`), user service `~/.config/systemd/user/pi-web.service` on `127.0.0.1:30141`,
 public through a Cloudflare tunnel since 2026-10-04 (URL in `AGENTS.override.md`, not in git); password in `~/.config/pi-web/env`. See "Decisions: pi-web".
-find-gaps loop and board: user units on the Pi; host details in `AGENTS.override.md`. V2 (`wip/find-gaps/V2.md`): finder, implementer, fresh reviewer. Since 2026-12-12 the loop service overrides the defaults above: `FG_ONLY_MODEL=openai/gpt-6.3-astra` for every role and Explore, no GLM or advisor. The pin persists across starts; the 24-hour trial still ends on schedule. Boot resumes only interrupted default runs.
+find-gaps loop and board: user units on the Pi; host details in `AGENTS.override.md`. V2 (`wip/find-gaps/V2.md`): finder, implementer, fresh reviewer. Since 2026-12-12 the loop service overrides the defaults above: `FG_ONLY_MODEL=openai/gpt-6.3-astra` for every role and Explore, no GLM or advisor. The pin persists across starts; the 24-hour trial still ends on schedule. Boot resumes only interrupted default runs. The loop service gets up to two CPU equivalents and a soft 5 GiB RAM limit; `wip/find-gaps/V2.md` records how to verify both.
 
 Lab tool: `pi -e ~/pi-lab/update-lab/wire-probe.ts` with `WIRE_PROBE_OUT=/tmp/wire.jsonl` logs each Anthropic request body (no headers); diff two runs for prompt-cache changes.
 
@@ -126,7 +126,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 ## Decisions and why
 
-- **Find-gaps trial** (2026-12-12): a short session is not evidence that the queue is empty. Schedule explicitly ready work. A service-specific drop-in keeps Astra on board and boot starts without changing other projects. The reviewer still gets a fresh context. Count quota failures separately from completed cycles.
+- **Find-gaps trial** (2026-12-12): a short session is not evidence that the queue is empty. After progress, refill a short batch once, then start verified work without the six-hour wait. This improves throughput without adding parallel writers on the shared host. A service-specific drop-in keeps Astra on board and boot starts without changing other projects. The reviewer still gets a fresh context. Count quota failures separately from completed cycles.
 
 ### Models and roles
 
@@ -226,6 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-12 — Removed partial-batch waiting; 101 checks passed. Applied CPUQuota=200% and MemoryHigh=5G to the live service and future starts.
 - 2026-12-12 — Kept Astra on future loop service starts; requested an immediate first batch. Removed stale P9/P7 reminder: both merges and all three fixes are on main.
 - 2026-12-12 — Installed the shorter find-gaps runner and prompts (11,545 → 5,541 bytes); 101 checks passed. Started the bounded trial, then pinned all roles to Astra without resetting its clock.
 - 2026-12-12 — OpenAI GPT-6.3 Astra: compaction 108,800 → 250,000. Rollback: remove both Astra overrides (no models.json before).
