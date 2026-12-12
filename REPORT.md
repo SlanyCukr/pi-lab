@@ -224,6 +224,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-12 12:35: loop stopped on the owner's word ("Let's stop the loop"; cycle 1123's finder, clean tree, all pushed) and `harness-review.timer` stopped (runtime only; it is still enabled, so a reboot restarts it). Restart: the AGENTS.override.md start command, then `systemctl --user start harness-review.timer`. The weekly deploy timer stays on.
 - 2026-12-10: lab wave 4 (owner "build: yes"): 4 builders on redesign P6-P9 (Fable/Opus, all steps done in 1.5-2 h, no stalls with memory sizing), Opus + GPT 6.2 sol reviews, fix rounds; P6 + P8 pushed (a910a90e7, code 102,758); P7 + P9 handed to the loop (they conflict with its P1/P3 work). Lesson: run lab builders on areas the loop is not touching, or pause the loop's work there.
 - 2026-12-10 00:35: lab wave 3 pushed (29bb38053, 22 commits: story clustering on Fable, server queries, components; Opus reviews + GPT 6.2 sol on story, full prereview incl. build/contracts/playwright PASS); code 101,928 -> 101,554. Release audit and redesign plan sent to the loop (`.find-gaps/specs/release-audit-2026-12-09.md`, `redesign-2026-12-09.md`).
 - 2026-12-09 23:55: swap 4 -> 20 GB on the host (4 GB zram zstd first, /var/swap2 4 GB, new /var/swap3 12 GB); loop user MemorySwapMax 4G -> 8G. Details and rollback in AGENTS.override.md "Swap".
