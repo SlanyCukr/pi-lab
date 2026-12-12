@@ -30,7 +30,7 @@
  * everything here.
  *
  * Known limits: after /reload, rows already on screen draw stock reads (pi redraws them before the
- * built-ins are taken over) until the next redraw; switching cache-miss notices off in /settings
+ * built-ins are taken over) until the next redraw; switching transcript notices off in /settings
  * keeps the extra group boundaries until /reload.
  */
 
@@ -103,6 +103,9 @@ function readSettings(path: string): any {
 		return parsed.get(path);
 	}
 }
+/** Any transcript notice on (pi >= 1.6.1 `notices.*`; `showCacheMissNotices` is the older single switch). */
+const noticesOn = (s: any) =>
+	s?.showCacheMissNotices === true || Object.values(s?.notices ?? {}).some((v) => v === true) || undefined;
 function setting(ctx: any, pick: (settings: any) => unknown): unknown {
 	let trusted = false;
 	try {
@@ -173,7 +176,7 @@ export default function (pi: ExtensionAPI) {
 	// After a live compaction pi keeps the retained rows on screen and draws the summary below them,
 	// while the context lists the compaction first; calls after it must not join the retained ones.
 	let compacted: { id: string; retained: Set<string> } | undefined;
-	let notices = false; // showCacheMissNotices: pi may draw a notice under any assistant message
+	let notices = false; // a transcript notice (cache miss, warming, reasoning drop) may sit under any assistant message
 	let lastCtx: any;
 	const names = new Map<string, string>(); // toolCallId -> tool name, for rows drawn here
 	const seenStates = new WeakSet<object>(); // renderer state of every row component seen
@@ -197,7 +200,7 @@ export default function (pi: ExtensionAPI) {
 		const tools = effectiveTools();
 		// Read per rebuild: /settings can switch notices on and pi redraws without a session event. Only
 		// ever switched on here: pi keeps its in-memory value until a reload, whatever the file says.
-		if (!notices && lastCtx && setting(lastCtx, (s) => s?.showCacheMissNotices) === true) notices = true;
+		if (!notices && lastCtx && setting(lastCtx, noticesOn) === true) notices = true;
 		let current: Member[] | undefined;
 		const cut = () => {
 			current = undefined;
@@ -524,7 +527,7 @@ export default function (pi: ExtensionAPI) {
 	// pi re-reads settings and rebuilds its tools on start and /reload, not on compaction or /tree.
 	pi.on("session_start", (event: any, ctx: any) => {
 		resize = setting(ctx, (s) => s?.images?.autoResize) !== false;
-		notices = setting(ctx, (s) => s?.showCacheMissNotices) === true;
+		notices = setting(ctx, noticesOn) === true;
 		takeOver(ctx);
 		remember(ctx);
 		legacy.clear();

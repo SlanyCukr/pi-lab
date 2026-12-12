@@ -2,7 +2,7 @@
   "modelKey": "anthropic/claude-opus-5-5",
   "effort": "high",
   "guidance": {
-    "promptSnippet": "Escalate to a stronger reviewer model when stuck or before a consequential decision",
+    "promptSnippet": "Ask a second model, with a fresh read of this conversation, when stuck or before a consequential decision",
     "promptGuidelines": [
       "After an `advisor` call, its key guidance goes into your next reply in one or two sentences, since the user often cannot see collapsed tool results."
     ]
