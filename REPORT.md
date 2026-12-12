@@ -50,7 +50,7 @@ Lab tool: `pi -e ~/pi-lab/update-lab/wire-probe.ts` with `WIRE_PROBE_OUT=/tmp/wi
 Removed since the original install: `@vanillagreen/pi-claude-bridge`, `@tintinweb/pi-subagents`, `pi-workspace-history`, `@plannotator/pi-extension`, the hand-rolled `plan-billing` extension (archive deleted), `gsd-pi`, `lsp-exit` (2026-11-09: pi-lens 4.4.9 fixed the exit hang upstream; dev copy `wip/lsp-exit/`).
 
 ## Open items
-- **Next session with usage: the trim pass first** (the owner 2026-12-10, "trim first then"; source: claude.dev "Unhobbling agent harnesses"). (1) DO.md and FIND.md as goal, reasons and done criteria, about half their 11.5k chars: drop DO.md step 4's check list and the fixed step order; (2) comment rule "match the surrounding comment density", `FG_COMMENT_MODEL=off` for one trial day; (3) the runner writes `.pi/agents/reviewer.md` with `enabled: false` into the worktree (28 in-session reviewer calls a week; the runner's own review reads the global file by path); (4) a problem-report file for unattended sessions, read by the harness review; (5) one day before/after: failed first reviews, cost per session. Also pending: the loop merges lab/b-P9 then lab/b-P7 (+3 GPT findings, `~/lab/gpt/P7b.md`).
+- **Local trim tested, not installed.** The loop stays stopped. After an approved restart compare a day of first-review failures and cost per session, including fixes. Also pending: the loop merges lab/b-P9 then lab/b-P7 (+3 GPT findings, `~/lab/gpt/P7b.md`).
 
 Reviewed 2026-09-23.
 
@@ -125,6 +125,8 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 - `rules.<id>.disable` and `ignore` work only in a project `.pi-lens.json` (found walking up, not reaching `~`; tested 2026-09-24). Files created by bash (`cp`, `mv`, redirects) count as new, so all their findings show.
 
 ## Decisions and why
+
+- **Local find-gaps trim** (2026-12-12): a short session is not evidence that the queue is empty. Schedule from explicitly ready work, not time left or free-text notes. Keep independent batch review. See `wip/find-gaps/V2.md`.
 
 ### Models and roles
 
@@ -224,6 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-12 — Local find-gaps revision: one executable source, finder + implementer prompts 11,545 → 5,541 bytes, 98 stub checks passed; no deployment or restart.
 - 2026-12-12 — OpenAI GPT-6.3 Astra: compaction 108,800 → 250,000. Rollback: remove both Astra overrides (no models.json before).
 - 2026-12-12 14:55: pi 1.6.0 → 1.10.0, pi-web 0.22.2, auth 3.9.0, subagents 26.0.2, pi-lens 4.6.1 (`wip/pi-update-1.10/`); `models.json` deleted (both entries built in now); tool-groups reads `notices.*` (pi 1.6.1 renamed `showCacheMissNotices`); extension tests, Node 24/26 turns, a sub-agent call and cache reads ($0.034/0.003/0.003/0.002 as on 1.6.0) checked. Rollback: `wip/pi-update-1.10/rollback.sh`.
 - 2026-12-12 12:35: loop stopped on the owner's word ("Let's stop the loop"; cycle 1123's finder, clean tree, all pushed) and `harness-review.timer` stopped (runtime only; it is still enabled, so a reboot restarts it). Restart: the AGENTS.override.md start command, then `systemctl --user start harness-review.timer`. The weekly deploy timer stays on.
