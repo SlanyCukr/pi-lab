@@ -43,14 +43,14 @@ Public repo: `~/pi-lab` is `github.com/SlanyCukr/pi-lab` (since 2026-10-05; no l
 
 Browser UI: `@agegr/pi-web` 0.22.2 (pins pi 1.10.0, the same version as the CLI; installed 2026-12-12 by `wip/pi-update-1.10/switch-web.sh`, which puts 0.18.0 back when the new version does not answer: its result is in `wip/pi-update-1.10/web-verify.log`), user service `~/.config/systemd/user/pi-web.service` on `127.0.0.1:30141`,
 public through a Cloudflare tunnel since 2026-10-04 (URL in `AGENTS.override.md`, not in git); password in `~/.config/pi-web/env`. See "Decisions: pi-web".
-find-gaps loop and its run page (board): user units on the Pi; host details in `AGENTS.override.md`. Since 2026-11-28 v2, three roles (finder, implementer, reviewer) and a mechanical runner: `wip/find-gaps/V2.md`; v1 history in `wip/find-gaps/DESIGN.md` (not in git).
+find-gaps loop and board: user units on the Pi; host details in `AGENTS.override.md`. V2 (`wip/find-gaps/V2.md`): finder, implementer, fresh reviewer. The 24-hour trial started 2026-12-12 overrides the defaults above: `FG_ONLY_MODEL=openai/gpt-6.3-astra` for all roles and Explore, no GLM or advisor. The boot unit resumes only interrupted default runs.
 
 Lab tool: `pi -e ~/pi-lab/update-lab/wire-probe.ts` with `WIRE_PROBE_OUT=/tmp/wire.jsonl` logs each Anthropic request body (no headers); diff two runs for prompt-cache changes.
 
 Removed since the original install: `@vanillagreen/pi-claude-bridge`, `@tintinweb/pi-subagents`, `pi-workspace-history`, `@plannotator/pi-extension`, the hand-rolled `plan-billing` extension (archive deleted), `gsd-pi`, `lsp-exit` (2026-11-09: pi-lens 4.4.9 fixed the exit hang upstream; dev copy `wip/lsp-exit/`).
 
 ## Open items
-- **Local trim tested, not installed.** The loop stays stopped. After an approved restart compare a day of first-review failures and cost per session, including fixes. Also pending: the loop merges lab/b-P9 then lab/b-P7 (+3 GPT findings, `~/lab/gpt/P7b.md`).
+- **Astra-only trial.** Compare completed work, quota interruptions, first-review failures and cost including fixes at trial end. Also pending: the loop merges lab/b-P9 then lab/b-P7 (+3 GPT findings, `~/lab/gpt/P7b.md`).
 
 Reviewed 2026-09-23.
 
@@ -126,7 +126,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 ## Decisions and why
 
-- **Local find-gaps trim** (2026-12-12): a short session is not evidence that the queue is empty. Schedule from explicitly ready work, not time left or free-text notes. Keep independent batch review. See `wip/find-gaps/V2.md`.
+- **Find-gaps trial** (2026-12-12): a short session is not evidence that the queue is empty. Schedule explicitly ready work. Pin one model without sharing the author's context with the reviewer. Separate usage limits from completed cycles so failed attempts cannot lower the cost per completed cycle.
 
 ### Models and roles
 
@@ -226,7 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
-- 2026-12-12 — Local find-gaps revision: one executable source, finder + implementer prompts 11,545 → 5,541 bytes, 98 stub checks passed; no deployment or restart.
+- 2026-12-12 — Installed the shorter find-gaps runner and prompts (11,545 → 5,541 bytes); 101 checks passed. Started the bounded trial, then pinned all roles to Astra without resetting its clock.
 - 2026-12-12 — OpenAI GPT-6.3 Astra: compaction 108,800 → 250,000. Rollback: remove both Astra overrides (no models.json before).
 - 2026-12-12 14:55: pi 1.6.0 → 1.10.0, pi-web 0.22.2, auth 3.9.0, subagents 26.0.2, pi-lens 4.6.1 (`wip/pi-update-1.10/`); `models.json` deleted (both entries built in now); tool-groups reads `notices.*` (pi 1.6.1 renamed `showCacheMissNotices`); extension tests, Node 24/26 turns, a sub-agent call and cache reads ($0.034/0.003/0.003/0.002 as on 1.6.0) checked. Rollback: `wip/pi-update-1.10/rollback.sh`.
 - 2026-12-12 12:35: loop stopped on the owner's word ("Let's stop the loop"; cycle 1123's finder, clean tree, all pushed) and `harness-review.timer` stopped (runtime only; it is still enabled, so a reboot restarts it). Restart: the AGENTS.override.md start command, then `systemctl --user start harness-review.timer`. The weekly deploy timer stays on.
