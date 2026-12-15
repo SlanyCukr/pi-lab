@@ -1,6 +1,6 @@
 {
-  "defaultProvider": "anthropic",
-  "defaultModel": "claude-fable-5-2",
+  "defaultProvider": "google-ai-ultra",
+  "defaultModel": "gemini-4-neon",
   "steeringMode": "one-at-a-time",
   "followUpMode": "one-at-a-time",
   "defaultThinkingLevel": "high",

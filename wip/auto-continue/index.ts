@@ -20,6 +20,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 // production, deletion, money, secrets, merges or publishing: those decisions stay with the user.
 
 const MAX_PER_PROMPT = 3;
+const MAX_READ_ONLY_PER_PROMPT = 1;
 const LOG = join(dirname(fileURLToPath(import.meta.url)), "auto-continue.jsonl");
 
 const NUDGE =
@@ -157,7 +158,9 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("agent_before_settle", (event: any) => {
-		if (!on || event.outcome !== "completed" || event.continue || used >= MAX_PER_PROMPT || isChild()) return;
+		const readOnly = asked && !explicit;
+		const limit = readOnly ? MAX_READ_ONLY_PER_PROMPT : MAX_PER_PROMPT;
+		if (!on || event.outcome !== "completed" || event.continue || used >= limit || isChild()) return;
 		const message = lastAssistant(event.context?.contextMessages ?? []);
 		if (!message || message.stopReason !== "stop") return;
 		const text = textOf(message);
@@ -170,7 +173,6 @@ export default function (pi: ExtensionAPI) {
 			return;
 		}
 		lastTail = tail;
-		const readOnly = asked && !explicit;
 		log({ event: kind === "offer" ? (readOnly ? "continue-read-only" : "continue") : "skip-user-only", n: used + (kind === "offer" ? 1 : 0), tail });
 		if (kind !== "offer") return;
 		used++;
