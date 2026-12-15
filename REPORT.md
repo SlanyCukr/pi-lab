@@ -225,6 +225,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-15 — media_monitoring README cut by hand (the owner: "trim the readme yourself heavily"): 1,159 → 281 lines, overview plus a feature → module table; rule detail stays in docstrings; `test_doc_references.py` caps it at 300; repo `CLAUDE.md` line 10 and `enrichment/CLAUDE.md` repointed. Pushed to main `ec3600d64` (no deploy: pushes start nothing).
 - 2026-12-13 — Bounded trial ended. Corrected grouped digest and multiline reviewer evidence counts; added dropped batches to the comparison. Private results in `wip/find-gaps/V2.md`.
 - 2026-12-13 — Loop: Opus 5.5 also implements and repairs. Astra keeps discovery and Explore. Remove `FG_CYCLE_MODEL` from the service drop-in to return to Opus review only at the next start.
 - 2026-12-13 — Loop: Astra workers, Opus 5.5 independent reviewer over OAuth. Tested the real reviewer in a local repository. `FG_ONLY_MODEL` still locks every role.
