@@ -20,6 +20,8 @@ node_modules/
 # Private agent instructions (host details); pi loads it instead of AGENTS.md
 AGENTS.override.md
 wip/pi-maint/
+# Hosting of a collaborator's private site (names the private repo and the host)
+wip/databook/
 wip/review-replay/cases.txt
 wip/pi-update-*/before/
 wip/pi-update-*/*.err
