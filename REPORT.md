@@ -226,7 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
-- 2026-12-16 — Harness review: the find-gaps runner sets a red deploy's note aside once the fix is pushed (2 sessions got the stale note today) and offers loop sessions only Explore (the new `worker` leaked in). `reviews/2026-12-16.md`.
+- 2026-12-16 — Harness review: find-gaps sets a red deploy's note aside once the fix is pushed (2 sessions got it stale), offers loop sessions only Explore (`worker` leaked in), and prereview no longer leaks its lock to podman. `reviews/2026-12-16.md`.
 - 2026-12-16 — Interactive model split (the user): default chat `google-ai-ultra/gemini-4-neon`, new `worker` sub-agent on `anthropic/claude-opus-5-5`, `reviewer` on `openai/gpt-6.3-astra` (loop service still pins Astra/Opus 5.5; `harness-review` smoke test pins `--model anthropic/claude-opus-5-5`); `auto-continue` read-only nudges capped at 1 per question. Verified in a real `pi -p` turn (Neon → Opus `worker` → Astra `reviewer`, 0 errors) and `node wip/auto-continue/test.mjs`.
 - 2026-12-16 — Static site hosted for a collaborator's private repo (the user's request): user units `databook-serve` and `databook-deploy.timer`; details, hostname and rollback in AGENTS.override.md "Databook".
 - 2026-12-15 — media_monitoring README cut by hand (the owner: "trim the readme yourself heavily"): 1,159 → 281 lines, overview plus a feature → module table; rule detail stays in docstrings; `test_doc_references.py` caps it at 300; repo `CLAUDE.md` line 10 and `enrichment/CLAUDE.md` repointed. Pushed to main `ec3600d64` (no deploy: pushes start nothing).
