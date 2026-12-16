@@ -2,7 +2,7 @@
 description: Independent code reviewer and critic (GPT-6.3 Astra with a fresh context). Give it a diff, branch or file list plus the intent. It reads the source itself and returns a verdict with defects ranked by severity.
 tools: read, grep, find, ls, bash
 model: {{SUB_PROVIDER}}/gpt-6.3-astra
-thinking: high
+thinking: xhigh
 run_in_background: true
 ---
 
