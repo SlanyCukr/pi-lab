@@ -226,6 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-17 — Harness review: find-gaps starts the next implementer while one session's work is ready (the finder had run after 8 of 10 sessions with 17-31 units ready, $83 of $210); `post-deploy-reads.sh` reads `label` as text[]. `reviews/2026-12-17.md`.
 - 2026-12-16 — Sub-agents `worker` (Opus 5.5) and `reviewer` (GPT-6.3 Astra) thinking raised `high` → `xhigh` (the user: "we can go with xhigh"). Rollback: set `thinking: high` in `~/.pi/agent/agents/{worker,reviewer}.md`.
 - 2026-12-16 — Harness review: find-gaps sets a red deploy's note aside once the fix is pushed (2 sessions got it stale), offers loop sessions only Explore (`worker` leaked in), and prereview no longer leaks its lock to podman. `reviews/2026-12-16.md`.
 - 2026-12-16 — Interactive model split (the user): default chat `google-ai-ultra/gemini-4-neon`, new `worker` sub-agent on `anthropic/claude-opus-5-5`, `reviewer` on `openai/gpt-6.3-astra` (loop service still pins Astra/Opus 5.5; `harness-review` smoke test pins `--model anthropic/claude-opus-5-5`); `auto-continue` read-only nudges capped at 1 per question. Verified in a real `pi -p` turn (Neon → Opus `worker` → Astra `reviewer`, 0 errors) and `node wip/auto-continue/test.mjs`.
