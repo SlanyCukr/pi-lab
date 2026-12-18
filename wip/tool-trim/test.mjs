@@ -11,10 +11,13 @@ const cases = {
 	chat: { messages: [{ role: "system", content: sys }, { role: "user", content: "hi" }] },
 	responses: { input: [{ role: "developer", content: sys }, { role: "user", content: [{ type: "input_text", text: "Available tools:\n- x: y\n" }] }] },
 	responsesParts: { input: [{ role: "developer", content: [{ type: "input_text", text: sys }] }] },
+	// Google interactions (pi's `google-interactions` API, provider google-ai-ultra): a string beside user-only `input`
+	googleInteractions: { system_instruction: sys, input: [{ role: "user", content: [{ type: "text", text: "hi" }] }], tools: [] },
 };
 const get = {
 	anthropic: (p) => p.system[0].text, codex: (p) => p.instructions, chat: (p) => p.messages[0].content,
 	responses: (p) => p.input[0].content, responsesParts: (p) => p.input[0].content[0].text,
+	googleInteractions: (p) => p.system_instruction,
 };
 for (const [name, payload] of Object.entries(cases)) {
 	const out = handler({ payload });
@@ -57,4 +60,4 @@ assert.ok(desc("bash").includes("Not for changing an existing file") && desc("ba
 assert.ok(desc("edit").includes("an edit to unread lines is refused") && desc("write").includes("A change to part of a file goes through edit"));
 assert.ok(desc("advisor").includes("Worth a call when you are stuck") && desc("advisor").includes("Its advice is an opinion"));
 assert.equal(mod.trimSystemText("P\n\n<rules>\n- Use read to examine files instead of cat or sed.\n- Use write only for new files or complete rewrites.\n- You can inspect PI_* environment variables\n</rules>"), "P\n\n<rules>\n- You can inspect PI_* environment variables\n</rules>");
-console.log("tool-trim: all payload shapes trimmed, hidden params dropped, 1.5 tools section dropped, subagent and when-to-use descriptions (22 checks)");
+console.log("tool-trim: all payload shapes trimmed, hidden params dropped, 1.5 tools section dropped, subagent and when-to-use descriptions (23 checks)");

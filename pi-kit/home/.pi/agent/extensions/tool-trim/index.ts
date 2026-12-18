@@ -244,8 +244,11 @@ const trimSystem = (payload: Json): Json => {
 	if (Array.isArray(payload.system)) {
 		return { ...payload, system: payload.system.map((b: Json) => (typeof b?.text === "string" ? { ...b, text: trimSystemText(b.text) } : b)) };
 	}
-	if (typeof payload.system === "string") return { ...payload, system: trimSystemText(payload.system) };
-	if (typeof payload.instructions === "string") return { ...payload, instructions: trimSystemText(payload.instructions) };
+	// A plain string: Anthropic `system`, Codex `instructions`, Google interactions `system_instruction` (the default main
+	// model since 2026-12-16; its system text went out untrimmed until 2026-12-18).
+	for (const key of ["system", "instructions", "system_instruction"]) {
+		if (typeof payload[key] === "string") return { ...payload, [key]: trimSystemText(payload[key]) };
+	}
 	for (const key of ["messages", "input"]) {
 		const list = payload[key];
 		const first = Array.isArray(list) ? list[0] : undefined;
