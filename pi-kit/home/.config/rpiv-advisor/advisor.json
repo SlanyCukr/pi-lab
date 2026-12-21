@@ -1,5 +1,5 @@
 {
-  "modelKey": "anthropic/claude-opus-5-5",
+  "modelKey": "anthropic/claude-opus-5-6",
   "effort": "high",
   "guidance": {
     "promptSnippet": "Ask a second model, with a fresh read of this conversation, when stuck or before a consequential decision",

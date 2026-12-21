@@ -1,7 +1,7 @@
 ---
-description: Implementation worker (Claude Opus 5.5). Use for multi-file edits, features, refactors, and debugging; handle quick reads or one-line edits yourself. Give it the goal, relevant paths, constraints, and how to verify.
+description: Implementation worker (Claude Opus 5.6). Use for multi-file edits, features, refactors, and debugging; handle quick reads or one-line edits yourself. Give it the goal, relevant paths, constraints, and how to verify.
 tools: read, edit, write, bash, grep, find, ls, lens_diagnostics, lsp_navigation
-model: anthropic/claude-opus-5-5
+model: anthropic/claude-opus-5-6
 thinking: xhigh
 max_turns: 150
 ---
