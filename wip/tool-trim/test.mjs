@@ -30,6 +30,20 @@ assert.equal(r.input.length, 2);
 // a payload whose first input item is a user message passes through unchanged
 const u = { input: [{ role: "user", content: sys }] };
 assert.equal(handler({ payload: u }).input[0].content, sys);
+// pi 1.10, `openai/*`: the tools are `input` items of type additional_tools (the first one before the system text, a
+// later one after a tool change) and the payload has no `tools` key. Both get the short tool texts, the system text
+// behind the first one is trimmed, and a developer message later in the conversation stays as sent.
+const rawTool = (name) => ({ type: "function", name, description: "host text", parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] }, strict: true });
+const at = { model: "m", input: [{ type: "additional_tools", role: "developer", tools: [rawTool("bash"), rawTool("unknown_tool")] }, { role: "developer", content: sys }, { role: "user", content: [{ type: "input_text", text: "hi" }] }, { role: "developer", content: sys }, { type: "additional_tools", role: "developer", tools: [rawTool("edit")] }] };
+const ato = handler({ payload: at });
+assert.ok(clean(ato.input[1].content), "additional_tools: system text not trimmed");
+assert.ok(ato.input[0].tools[0].description.includes("Not for changing an existing file") && ato.input[0].tools[0].strict === true && ato.input[0].type === "additional_tools");
+assert.deepEqual(ato.input[0].tools[1], rawTool("unknown_tool"));
+assert.ok(ato.input[4].tools[0].description.includes("an edit to unread lines is refused"));
+assert.deepEqual([ato.input[2], ato.input[3], ato.input.length, "tools" in ato], [at.input[2], at.input[3], 5, false]);
+assert.equal(JSON.stringify(handler({ payload: at })), JSON.stringify(ato));
+// tool declarations with no system text behind them: the user message stays as sent
+assert.equal(handler({ payload: { input: [at.input[0], { role: "user", content: sys }] } }).input[1].content, sys);
 // deterministic: the same payload gives byte-identical output (prompt cache)
 assert.equal(JSON.stringify(handler({ payload: cases.responses })), JSON.stringify(handler({ payload: cases.responses })));
 // hidden params leave the schema (and `required`); the others stay. pi-web-access 0.47: fetch_content.redirects, web_search.model
@@ -60,4 +74,4 @@ assert.ok(desc("bash").includes("Not for changing an existing file") && desc("ba
 assert.ok(desc("edit").includes("an edit to unread lines is refused") && desc("write").includes("A change to part of a file goes through edit"));
 assert.ok(desc("advisor").includes("Worth a call when you are stuck") && desc("advisor").includes("Its advice is an opinion"));
 assert.equal(mod.trimSystemText("P\n\n<rules>\n- Use read to examine files instead of cat or sed.\n- Use write only for new files or complete rewrites.\n- You can inspect PI_* environment variables\n</rules>"), "P\n\n<rules>\n- You can inspect PI_* environment variables\n</rules>");
-console.log("tool-trim: all payload shapes trimmed, hidden params dropped, 1.5 tools section dropped, subagent and when-to-use descriptions (23 checks)");
+console.log("tool-trim: all payload shapes trimmed, hidden params dropped, 1.5 tools section dropped, subagent and when-to-use descriptions, additional_tools items (30 checks)");

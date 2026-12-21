@@ -16,9 +16,14 @@
  *
  * Handles Anthropic (`tools[].input_schema`), OpenAI chat (`tools[].function.parameters`)
  * and OpenAI responses (`tools[].parameters`) shapes. The system text sits in `system`
- * (Anthropic), `instructions` (Codex), `messages[0]` (chat) or `input[0]` (OpenAI responses,
- * role developer: every `openai/*` session; untrimmed until 2026-10-15, when all 42 runner
- * reviews of a day ran `ast-grep` from the pi-lens skill and 20 of those calls failed).
+ * (Anthropic), `instructions` (Codex), `messages[0]` (chat) or the first developer message of
+ * `input` (OpenAI responses: every `openai/*` session; untrimmed until 2026-10-15, when all 42
+ * runner reviews of a day ran `ast-grep` from the pi-lens skill and 20 of those calls failed).
+ * pi 1.10 sends the tools of an `openai/*` session as `input` items `{type: "additional_tools",
+ * role: "developer", tools}`, the first one before the system text, and no `tools` key: from
+ * 2026-12-12 to 12-21 those sessions (the loop's reviewer and finder) got pi's own tool texts
+ * and the untrimmed system text; 27 of a day's 28 reviews read the pi-lens skills and looked
+ * for `ast-grep`.
  * Env: PI_TOOL_TRIM=0 turns it off.
  */
 
@@ -251,7 +256,10 @@ const trimSystem = (payload: Json): Json => {
 	}
 	for (const key of ["messages", "input"]) {
 		const list = payload[key];
-		const first = Array.isArray(list) ? list[0] : undefined;
+		if (!Array.isArray(list)) continue;
+		// the first item that is not a tool declaration
+		const at = list.findIndex((m: Json) => m?.type !== "additional_tools");
+		const first = list[at];
 		if (!first || (first.role !== "system" && first.role !== "developer")) continue;
 		const content =
 			typeof first.content === "string"
@@ -259,9 +267,16 @@ const trimSystem = (payload: Json): Json => {
 				: Array.isArray(first.content)
 					? first.content.map((c: Json) => (typeof c?.text === "string" ? { ...c, text: trimSystemText(c.text) } : c))
 					: first.content;
-		return { ...payload, [key]: [{ ...first, content }, ...list.slice(1)] };
+		return { ...payload, [key]: [...list.slice(0, at), { ...first, content }, ...list.slice(at + 1)] };
 	}
 	return payload;
+};
+
+const trimTools = (payload: Json): Json => {
+	const out = Array.isArray(payload.tools) ? { ...payload, tools: payload.tools.map(trimTool) } : payload;
+	if (!Array.isArray(out.input) || !out.input.some((m: Json) => m?.type === "additional_tools")) return out;
+	const input = out.input.map((m: Json) => (m?.type === "additional_tools" && Array.isArray(m.tools) ? { ...m, tools: m.tools.map(trimTool) } : m));
+	return { ...out, input };
 };
 
 export default function (pi: ExtensionAPI) {
@@ -269,7 +284,6 @@ export default function (pi: ExtensionAPI) {
 	pi.on("before_provider_request", (event: any) => {
 		const payload = event.payload;
 		if (!payload || typeof payload !== "object") return undefined;
-		const withTools = Array.isArray(payload.tools) ? { ...payload, tools: payload.tools.map(trimTool) } : payload;
-		return trimSystem(withTools);
+		return trimSystem(trimTools(payload));
 	});
 }
