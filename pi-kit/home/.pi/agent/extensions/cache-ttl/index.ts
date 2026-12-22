@@ -170,10 +170,17 @@ export default function (pi: ExtensionAPI) {
 	// `context_with_system` runs after every `context` handler, so it sees both shapes: the original
 	// (initial system message plus later ones) and pi's rebuild after a handler returned messages
 	// (one merged head). Both become the merged head; a lone leading system message is left as is.
+	// Claude 5.6+ strictly enforces prefix binding after thinking blocks (HTTP 400 "bound to a
+	// different conversation" if the head changes mid-conversation), so leave mid-conversation
+	// system/tool messages untouched on 5.6 models where the API supports them natively.
 	const FOLD = process.env.PI_SYSTEM_FOLD !== "0";
-	pi.on("context_with_system", (event: any) => {
+	const strictPrefixModel = (ctx: any): boolean => {
+		const id = String(ctx?.model?.id ?? "");
+		return /claude-.*-5-6\b/.test(id);
+	};
+	pi.on("context_with_system", (event: any, ctx: any) => {
 		const messages = event?.messages;
-		if (!FOLD || !Array.isArray(messages)) return undefined;
+		if (!FOLD || !Array.isArray(messages) || strictPrefixModel(ctx)) return undefined;
 		const systemAt = messages.flatMap((m: any, i: number) => (m?.role === "system" ? [i] : []));
 		if (systemAt.length === 0 || (systemAt.length === 1 && systemAt[0] === 0)) return undefined;
 		const head = getCurrentSystemMessage(messages);
