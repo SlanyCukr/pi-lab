@@ -226,6 +226,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`.
 
+- 2026-12-23 — media_monitoring: the checks before a deploy moved from the Pi to three GitHub runners on the new machine and run side by side; the find-gaps loop is stopped by the user's wish (it will move there later).
 - 2026-12-23 — find-gaps: when the Astra reviewer is at its usage limit, a fresh Opus session reviews the range (eight finished commits had waited 35 minutes for a quota); test in `test2.sh`.
 - 2026-12-23 — Harness review: find-gaps reviews no longer fail a batch for faults the base has too (96 of 160 defects; `LEFT:` lines go to the finder); `prereview.sh` runs strict Pyright on changed files. `reviews/2026-12-23.md`.
 - 2026-12-23 — New agent machine (Minisforum MS-A2, Ubuntu Server 26.04) set up next to the laptop for the parallel `media_monitoring` work; same pi 1.11.0 setup, logins made by the user there.
