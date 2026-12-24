@@ -18,7 +18,7 @@ Logins are never in the repo: run `pi`, then `/login`.
 | `server/` | Root and user installers for a headless host, plus a container test |
 | `wip/<name>/` | Dev copies of my extensions with their tests and evaluation results |
 | `research/` | Notes behind decisions (prompting, model choices, extension surveys) |
-| `REPORT.md` | The log: current setup, open items, gotchas, decisions with reasons, history |
+| `REPORT.md` | The log: current setup, open items, gotchas, decisions with reasons, recent history (older lines: `HISTORY.md`) |
 | `AGENTS.md` | Instructions for agents working in this repo |
 
 ## Main pieces

@@ -7,7 +7,7 @@
   "shellCommandPrefix": "unset NODE_ENV",
   "packages": [
     "npm:pi-web-access",
-    "npm:@gotgenes/pi-permission-system",
+    "npm:@gotgenes/pi-permission-system@40.3.0",
     "npm:pi-lens",
     "local-packages/rpiv-advisor",
     "npm:@gotgenes/pi-subagents",

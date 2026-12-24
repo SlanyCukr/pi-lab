@@ -7,7 +7,7 @@
 # Existing files that would be overwritten are backed up to ~/.pi-kit-backup-<timestamp>/.
 set -euo pipefail
 
-PI_VERSION="1.10.0" # local patches and extensions were verified against this version (live since 2026-12-12)
+PI_VERSION="1.11.0" # the version this setup runs (since 2026-12-22); 1.10 does not know the 5.6 models the sub-agents name
 SUB="copilot"
 INSTALL_PI=0
 FILES_ONLY=0
