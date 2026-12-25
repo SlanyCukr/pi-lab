@@ -28,3 +28,4 @@ wip/pi-update-*/*.err
 wip/pi-update-*/web-verify.log
 # notes of the parallel-work council (product audits, not for the public repo; 2026-12-24)
 wip/swarm/
+wip/mm-burst-box/
