@@ -37,7 +37,9 @@
  *
  * Monitors (`monitor: true`, main session): a background command whose stdout lines are events.
  * Lines are batched (1 s) into one queued message per monitor, rendered when it is sent, so they
- * keep batching while pi is busy. More than MONITOR_FLOOD_LINES lines in a minute stop it. It
+ * keep batching while pi is busy. A persistent watch starts a run at most once per MONITOR_GAP_MS; lines inside the
+ * gap go out together at its end, or with the next run (2026-12-24: 241 of a session's 326 runs were single queue
+ * lines, $42.9, 107 of them answered without a tool call). More than MONITOR_FLOOD_LINES lines in a minute stop it. It
  * expires after `timeout` (default 300 s, max 3600 s) unless `persistent: true`, which ignores `timeout`
  * (models fill the field anyway: 129 of 133 persistent calls in one session sent 3600). `pi-bg-stop <id>`
  * (answered by the tool, like `pi-bg-wait`) stops a monitor, background command or loop quietly.
@@ -62,7 +64,7 @@
  * inside pi.
  *
  * Env: PI_BG_BASH_AUTO_SECONDS (240, 0 = never), PI_BG_BASH_MAX_JOBS (8),
- * PI_BG_BASH_TAIL_BYTES (6000), PI_LOOP_MAX_DAYS (7).
+ * PI_BG_BASH_TAIL_BYTES (6000), PI_BG_BASH_MONITOR_GAP_SECONDS (300), PI_LOOP_MAX_DAYS (7).
  */
 
 import { spawn } from "node:child_process";
@@ -113,6 +115,7 @@ const POLL_SLEEP = new RegExp(String.raw`^(\s*(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|
 const POLL_MIN_S = 30;
 // monitors: batching, flood stop, line and buffer caps, expiry
 const MONITOR_BATCH_MS = 1000;
+const MONITOR_GAP_MS = Number(process.env.PI_BG_BASH_MONITOR_GAP_SECONDS ?? 300) * 1000; // persistent watches only
 const MONITOR_FLOOD_LINES = 120; // per rolling minute
 const MONITOR_LINE_CHARS = 500;
 const MONITOR_BUFFER_LINES = 100;
@@ -128,6 +131,7 @@ type Monitor = {
 	lines: string[]; // waiting to be delivered
 	dropped: number; // lines pushed out of the buffer since the last delivery
 	delivered: number;
+	sentAt: number; // last delivery
 	window: number[]; // arrival times within the last minute
 	batch?: ReturnType<typeof setTimeout>;
 	queued: boolean;
@@ -234,7 +238,8 @@ export default function (pi: ExtensionAPI) {
 	let logDir: string | undefined;
 	// `render` runs when the entry is sent (a monitor's lines keep collecting until then); "" sends nothing.
 	// `tick` entries are loop ticks: user messages, sent alone.
-	const queued: Array<{ owner: unknown; render: () => string; tick?: boolean }> = [];
+	// `notBefore` (a persistent watch inside its gap): until then the entry starts no run, it only joins one.
+	const queued: Array<{ owner: unknown; render: () => string; tick?: boolean; notBefore: number }> = [];
 	let counter = 0;
 	let sequence = 0;
 	let agentRunning = false;
@@ -304,10 +309,10 @@ export default function (pi: ExtensionAPI) {
 		}
 		// Messages first, all in one; a loop tick waits for the next idle moment, since both
 		// start a run. Entries that render to nothing (a stopped monitor) just drop out.
-		const content = takeMessages();
+		const content = takeMessages(false);
 		if (content) return send(content);
-		while (queued.length) {
-			const text = queued.shift()!.render();
+		for (let i = queued.findIndex((entry) => entry.tick); i >= 0; i = queued.findIndex((entry) => entry.tick)) {
+			const text = queued.splice(i, 1)[0].render();
 			if (text) {
 				sendTick(text);
 				// a tick that runs a command without starting a turn brings no agent_end: look again
@@ -315,11 +320,15 @@ export default function (pi: ExtensionAPI) {
 				return;
 			}
 		}
+		// only watches inside their gap are left: look again when the first gap ends
+		if (queued.length) (retry = setTimeout(flush, Math.max(1000, Math.min(...queued.map((entry) => entry.notBefore)) - Date.now()))).unref?.();
 	};
 
-	// Every queued message (not loop ticks) as one text, rendered now; "" when there is none.
-	const takeMessages = (): string => {
+	// Every queued message (not loop ticks) as one text, rendered now; "" when there is none. Watches inside their gap
+	// come along when `held` is true or another message is due; alone they wait.
+	const takeMessages = (held: boolean): string => {
 		const messages = queued.filter((entry) => !entry.tick);
+		if (!held && !messages.some((entry) => entry.notBefore <= Date.now())) return "";
 		for (const entry of messages) queued.splice(queued.indexOf(entry), 1);
 		return messages
 			.map((entry) => entry.render())
@@ -327,9 +336,9 @@ export default function (pi: ExtensionAPI) {
 			.join("\n\n");
 	};
 
-	const enqueue = (owner: unknown, render: () => string, tick = false) => {
+	const enqueue = (owner: unknown, render: () => string, tick = false, notBefore = 0) => {
 		if (shuttingDown) return;
-		queued.push({ owner, render, tick });
+		queued.push({ owner, render, tick, notBefore });
 		flush();
 	};
 	const dequeue = (owner: unknown) => {
@@ -351,6 +360,7 @@ export default function (pi: ExtensionAPI) {
 		m.dropped = 0;
 		if (!lines.length && !dropped) return "";
 		m.delivered += lines.length;
+		m.sentAt = Date.now();
 		const gap = dropped ? ` (${dropped} earlier lines skipped; full output: ${job.log})` : "";
 		return `Monitor ${job.id} \`${job.command.slice(0, 80)}\`, ${lines.length} new line${lines.length === 1 ? "" : "s"}${gap}:\n${lines.join("\n")}`;
 	};
@@ -359,7 +369,7 @@ export default function (pi: ExtensionAPI) {
 		m.batch = undefined;
 		if (m.queued || !m.lines.length || job.stopped || job.result) return;
 		m.queued = true;
-		enqueue(job, () => takeLines(job));
+		enqueue(job, () => takeLines(job), false, m.persistent ? m.sentAt + MONITOR_GAP_MS : 0);
 	};
 	// Split stdout into lines; the first new line arms the batch timer.
 	const feed = (job: Job, chunk: Buffer | undefined) => {
@@ -477,10 +487,11 @@ export default function (pi: ExtensionAPI) {
 	});
 	// Results and monitor lines that came in during this turn join the run here, after its tool results and before
 	// its next request. `continue` makes pi send that request even when the model had ended its answer.
-	// Loop ticks are user prompts: they still wait for an idle moment.
+	// Loop ticks are user prompts: they still wait for an idle moment. A watch inside its gap joins only a run that goes
+	// on anyway (this turn called tools).
 	pi.on("turn_end", (event: any) => {
 		if (shuttingDown || event?.outcome !== "completed" || Date.now() < compactingUntil) return undefined;
-		const content = takeMessages();
+		const content = takeMessages(Boolean(event.toolResults?.length));
 		if (!content) return undefined;
 		return {
 			entries: [...(event.entries ?? []), { type: "custom_message", customType: "bg-bash", content, display: true }],
@@ -658,6 +669,7 @@ export default function (pi: ExtensionAPI) {
 					lines: [],
 					dropped: 0,
 					delivered: 0,
+					sentAt: 0,
 					window: [],
 					queued: false,
 				};
@@ -875,7 +887,7 @@ export default function (pi: ExtensionAPI) {
 		`(a CI watch, a long build or test run, a deploy): run one command that exits when the thing is done, e.g. \`gh run watch <id> --exit-status\` or \`until grep -q Ready app.log; do sleep 2; done\`, instead of a sleep-and-check loop. The call returns at once and the result arrives as a message when the command exits. ` +
 		`In a sub-agent, background is ignored; instead a command still running after ${Math.round(AUTO_MS / 1000)}s returns with its output so far and you keep waiting with the command \`pi-bg-wait <id>\`. ` +
 		`Main session: monitor: true starts a watch instead, where every stdout line of the command reaches you as a message (batched about 1 s) while you carry on; ` +
-		`it expires after timeout (default ${MONITOR_DEFAULT_S}s, max ${MONITOR_MAX_S}s) unless persistent: true, which runs until \`pi-bg-stop <id>\` or the session ends. ` +
+		`it expires after timeout (default ${MONITOR_DEFAULT_S}s, max ${MONITOR_MAX_S}s) unless persistent: true, for session-long watches: it runs until \`pi-bg-stop <id>\` or the session ends and wakes you at most every ${MONITOR_GAP_MS / 60_000} minutes, with the lines since then together. ` +
 		`A monitor is for a stream of events (new review comments, CI state changes, errors in a log): print only lines you would act on, failures included, and make the output line-buffered (grep --line-buffered, stdbuf -oL, python -u); more than ${MONITOR_FLOOD_LINES} lines a minute stops it. ` +
 		`\`pi-bg-stop <id>\` also stops a background command or a loop without a message.`;
 	let toolGroups: any;
@@ -1072,7 +1084,7 @@ export default function (pi: ExtensionAPI) {
 				const result = await tool.execute(toolCallId, rest, signal, onUpdate, ctx);
 				if (!call.job) return result; // it ended before it could be handed off
 				const job = call.job;
-				const expiry = rest.timeout != null ? `expires in ${rest.timeout}s` : "persistent: runs until stopped or the session ends";
+				const expiry = rest.timeout != null ? `expires in ${rest.timeout}s` : `persistent: runs until stopped or the session ends; at most one wake-up every ${MONITOR_GAP_MS / 60_000} min`;
 				return {
 					...result,
 					content: [

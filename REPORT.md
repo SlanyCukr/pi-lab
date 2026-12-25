@@ -73,7 +73,7 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 - `pi -p` from a script or background shell needs `< /dev/null`, or it blocks forever.
 - Test runs: `--no-session`, or trash the test session folders; else they show in `pi -r` and pi-web.
 - `pi -ne` drops all packages, the Anthropic auth one included; Anthropic then answers `400 Third-party apps now draw from your extra usage, not your plan limits`. No `-ne` for Anthropic runs.
-- Each monitor event, loop tick or wake-up is a full turn re-reading the context: run long watches in a small session.
+- Each monitor event, loop tick or wake-up is a full turn re-reading the context: run long watches in a small session. A `persistent` monitor starts a run at most every 5 min since 2026-12-25 (`PI_BG_BASH_MONITOR_GAP_SECONDS`); a watch that needs each line at once is a monitor with a `timeout`.
 - `pi update --models` refreshes the model catalog (it added `gpt-6-luna`/`gpt-6-sol`).
 - No SDK scripts that call `bindExtensions` again against Anthropic: two such requests got a ToS "reverse engineering" block. The CLI path is fine.
 
@@ -226,6 +226,8 @@ Closed: usage check, backup (09-23); pi-packages#962 (upstream 33.1.0); exit han
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`. Lines before 2026-12-20: `HISTORY.md`.
 
+- 2026-12-25 — Harness review: a session-long monitor wakes the main session at most every 5 minutes (241 of its 326 runs were single queue lines, $42.9 of $74); the box's permission fix covers its new scripts. `reviews/2026-12-25.md`
+- 2026-12-24 — Grok: `xai` signed in with the user's subscription (`/login`), models `grok-4.3` to `grok-4.7`. New own extension `x-search` (dev `wip/x-search/`): adds xAI's hosted `x_search` to every `xai` request and drops the hosted call that pi took for a local tool ("Tool x_keyword_search not found"). Tested: real posts with likes and links, 46 s. Reads X only, cannot post. Rollback: delete `~/.pi/agent/extensions/x-search`.
 - 2026-12-24 — Harness review: permission package pinned at 40.3.0 (58.0.0 refused 237 commands on the new machine); `prereview.sh` without a deleted test; pi-kit on pi 1.11.0; older history in `HISTORY.md`. `reviews/2026-12-24.md`
 - 2026-12-23 — media_monitoring: the checks before a deploy moved from the Pi to three GitHub runners on the new machine and run side by side; the find-gaps loop is stopped by the user's wish (it will move there later).
 - 2026-12-23 — find-gaps: when the Astra reviewer is at its usage limit, a fresh Opus session reviews the range (eight finished commits had waited 35 minutes for a quota); test in `test2.sh`.
