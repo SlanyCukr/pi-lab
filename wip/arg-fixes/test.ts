@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
-import { controlCharProblem, dropPlaceholders, fixCrEscapes, fixEscapedEdits, fixGrepPattern, fixPgrepSelfMatch, fixSrcPath, placeholderProblem, rgParses, tabProblem } from "./index.ts";
+import { controlCharProblem, dropPlaceholders, fixCrEscapes, fixEscapedEdits, fixGrepPattern, fixPgrepSelfMatch, fixSrcPath, placeholderProblem, madePaths, namesPath, rgParses, tabProblem } from "./index.ts";
+import extension from "./index.ts";
 import { tmpdir } from "node:os";
 const D = mkdtempSync(`${tmpdir()}/argfix-`);
 // Run: node test.ts (Node >= 23 strips the types)
@@ -237,4 +238,42 @@ for (const cmd of [`pgrep -f "${mark}_target"; true`, `bash -c 'pgrep -f "${mark
   ok(JSON.stringify(after) === JSON.stringify(want) && JSON.stringify(before) !== JSON.stringify(want), `real shell: ${fixed} -> ${after} (before ${before})`);
 }
 sleeper.kill();
+// 9 calls of one message: a call that names a file an earlier one writes waits for it
+for (const [cmd, want] of [
+  ["cat > /tmp/a/run.sh <<'E'\necho > /tmp/not-this.txt\nE\nchmod +x /tmp/a/run.sh", ["/tmp/a/run.sh"]],
+  ["mkdir -p $T/x \"$T/y\"; node b.js 2>&1 | tee -a out.log; curl -o p.html u 2>/dev/null", ["out.log", "p.html", "$T/x", "$T/y"]],
+  ["git -C repo worktree add -q -b burst/one wt/one burst/next; cp a.json b.json /srv/to/", ["burst/one", "wt/one", "burst/next", "/srv/to"]],
+  ["[ 3 -gt 2 ] && echo 'a => b' >&2; x=$(grep -c . f) > $OUT", []],
+  ["ls -la; grep -rn foo src | head", []],
+] as [string, string[]][]) ok(JSON.stringify(madePaths("bash", { command: cmd })) === JSON.stringify(want), `makes: ${cmd.slice(0, 40).replace(/\n/g, " ")} -> ${madePaths("bash", { command: cmd })}`);
+ok(madePaths("write", { path: "/x/a.py" })[0] === "/x/a.py" && madePaths("read", { path: "/x/a.py" }).length === 0, "makes: write yes, read no");
+ok(namesPath("python3 $D/a.py x", "/tmp/d/a.py") && namesPath("ls /tmp/d/", "/tmp/d") && namesPath("cd wt/one/backend", "wt/one"), "names: file name in any directory, a directory by its path");
+ok(!namesPath("python3 ba.py; cat a.pyc a.py.bak", "/tmp/d/a.py") && !namesPath("ls /tmp/dd /srv/d", "/tmp/d"), "names: not a part of another name");
+{
+  const h: any = {};
+  extension({ on: (e: string, f: any) => { h[e] = f; } } as any);
+  const f = `${D}/order.sh`;
+  const batch = (calls: any[]) => { h.message_end({ message: { role: "assistant", content: calls.map((c, n) => ({ type: "toolCall", id: `call-0000000${n}`, name: c[0], arguments: c[1] })) } });
+    return calls.map((c, n) => { const input = { ...c[1] }; h.tool_call({ toolName: c[0], toolCallId: `call-0000000${n}`, input }, { cwd: D }); return input; }); };
+  const run = (c: string) => new Promise<string>((done) => { let o = ""; const p = spawn("bash", ["-c", c]); p.stdout.on("data", (d: any) => (o += d)); p.stderr.on("data", (d: any) => (o += d)); p.on("close", (x: any) => done(`${o.trim()} rc=${x}`)); });
+  const pair: any[] = [["bash", { command: `sleep 0.5; echo 'echo made' > ${f}`, timeout: 20 }], ["bash", { command: `bash ${f}`, timeout: 5 }], ["bash", { command: "echo free", timeout: 5 }]];
+  const old = await Promise.all(pair.map((c) => run(c[1].command)));
+  ok(old[1].includes("No such file") , `together, as pi starts them: ${old[1].slice(-45)}`);
+  spawnSync("rm", [f]);
+  const [a, b, c] = batch(pair);
+  ok(a.command === pair[0][1].command && c.command === "echo free" && c.timeout === 5 && b.timeout === 25, "only the dependent call changes; its time grows by the first one's");
+  const started = Date.now();
+  const got = await Promise.all([a, b, c].map((x, n) => run(x.command).then((o) => { h.tool_execution_end({ toolCallId: `call-0000000${n}` }); return [o, Date.now() - started]; })));
+  ok(got[1][0] === "made rc=0" && (got[2][1] as number) < 400, `ordered: ${got[1][0]}, the free call after ${got[2][1]} ms`);
+  h.message_end({ message: { role: "assistant", content: pair.map((x, n) => ({ type: "toolCall", id: `s${n}`, name: x[0], arguments: x[1] })) } });
+  h.tool_execution_end({ toolCallId: "s0" });
+  const late = { ...pair[1][1] }; h.tool_call({ toolName: "bash", toolCallId: "s1", input: late }, { cwd: D });
+  ok(late.command === `bash ${f}`, "one after another (a batch with a sub-agent): no wait");
+  ok(batch([["write", { path: f, content: "x" }], ["bash", { command: `sleep 5; cat ${f}` }], ["bash", { command: `pi-bg-wait bg1 && cat ${f}` }]]).slice(1).every((x) => !x.command.includes("until")), "a sleep first, or pi-bg-wait: untouched");
+  ok(batch([["bash", { command: `bash ${f}` }], ["write", { path: f, content: "x" }]])[0].command === `bash ${f}`, "a later call never holds an earlier one");
+  const dead = batch(pair)[1].command.replace(`/proc/${process.pid}`, "/proc/999999999");
+  ok((await run(dead)).endsWith("rc=1"), "pi gone: the wait ends");
+  h.session_shutdown({});
+  ok(!/pi-order/.test(spawnSync("bash", ["-c", `ls -d ${b.command.match(/-e (\S+)\/\d+ /)[1]} 2>/dev/null`], { encoding: "utf8" }).stdout), "its folder is removed at the end");
+}
 process.exit(fail);

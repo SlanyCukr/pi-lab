@@ -64,14 +64,21 @@
  *    does. Only calls at command position count, also inside a `bash -c '...'` script; quoted text (a commit message,
  *    an `echo` into a README) and heredoc bodies stay as written. The result starts with a note.
  *
+ * 9. A bash call that needs a file an earlier call of the same message makes. pi starts all calls of a message together, so
+ *    `cat > /tmp/x.sh` and `bash /tmp/x.sh` side by side end in "No such file or directory", or the second one reads the
+ *    old file and nobody notices. The system prompt asks for separate messages; 2026-12-23..26 it still failed 395 times
+ *    on msa2. Such a call now waits until the earlier one has ended (its command starts with a one-line wait). It counts
+ *    as needing it when it names a path that the earlier `write`, `edit` or bash call writes (`madePaths`); all other
+ *    calls still run together.
+ *
  * `tool_call` handlers may mutate `event.input` before the tool runs (no re-validation follows);
  * the assistant message in the session keeps what the model wrote, so the prompt cache is not
  * touched.
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -521,7 +528,71 @@ export function fixPgrepSelfMatch(input: any): string | undefined {
 	return out.length > 0 ? out.join("\n") : undefined;
 }
 
+const PATH_WORD = String.raw`["']?([\w~$@%+:{}./-]{3,})`;
+const TO_FILE = new RegExp(String.raw`(?<![=<>&-])>{1,2}\|?\s*${PATH_WORD}|\btee\s+(?:-a\s+)?${PATH_WORD}|\s-o\s+${PATH_WORD}`, "g");
+const MAKERS = /(?:^|[;&|(\n]|\bdo\b|\bthen\b)\s*(mkdir|touch|cp|mv|git(?:\s+-C\s+\S+)?\s+worktree\s+add)\s+([^;&|\n)]+)/g;
+const HEREDOC_BODY = /(<<-?\s*(["']?)(\w+)\2[^\n]*\n)[\s\S]*?\n\s*\3(?=\n|$)/g;
+
+/** The paths a call writes, as written in it. Exported for the test. */
+export function madePaths(toolName: string, input: any): string[] {
+	if (toolName === "write" || toolName === "edit") return typeof input?.path === "string" ? [input.path] : [];
+	if (toolName !== "bash" || typeof input?.command !== "string") return [];
+	const cmd = input.command.replace(HEREDOC_BODY, "$1");
+	const out: string[] = [];
+	for (const m of cmd.matchAll(TO_FILE)) out.push(m[1] ?? m[2] ?? m[3]);
+	for (const [, tool, rest] of cmd.matchAll(MAKERS)) {
+		const args = rest.split(/\s+/).map((a: string) => a.replace(/["']/g, "")).filter((a: string) => a && !/^(-|\d?[<>])/.test(a));
+		out.push(...(tool === "cp" || tool === "mv" ? args.slice(-1) : args));
+	}
+	// not a path: a device, a bare variable (each call has its own shell), a number
+	return [...new Set(out.map((p) => p.replace(/^\.\//, "").replace(/\/+$/, "")))].filter((p) => p.length > 2 && !/^(\/dev\/|\$\{?\w+\}?$|[\d.]+$)/.test(p));
+}
+
+/** Does the command name this path? A file name with an extension counts in any directory (`cd x; cat > a.py`). Exported for the test. */
+export function namesPath(command: string, path: string): boolean {
+	const base = path.slice(path.lastIndexOf("/") + 1);
+	const name = /[\w-]\.\w+$/.test(base) ? base : path;
+	const quoted = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return new RegExp(`(?<![\\w.-])${quoted}(?![\\w-]|\\.\\w)`).test(command);
+}
+
 export default function (pi: ExtensionAPI) {
+	// --- 9: calls of the current message, in order; `ended` once pi has their result
+	let siblings: { id: string; name: string; input: any; ended: boolean; marker?: string }[] = [];
+	let dir: string | undefined;
+	let markers = 0;
+	pi.on("message_end", (event: any) => {
+		if (event?.message?.role !== "assistant") return undefined;
+		const calls = (event.message.content ?? []).filter((c: any) => c?.type === "toolCall");
+		siblings = calls.map((c: any) => ({ id: c.id, name: c.name, input: c.arguments, ended: false }));
+		return undefined;
+	});
+	pi.on("tool_execution_end", (event: any) => {
+		const call = siblings.find((c) => c.id === event?.toolCallId);
+		if (!call) return;
+		call.ended = true;
+		if (call.marker) writeFileSync(call.marker, "");
+	});
+	pi.on("session_shutdown", () => {
+		if (dir) rmSync(dir, { recursive: true, force: true });
+		dir = undefined;
+	});
+	const waitForSiblings = (id: string, input: any): void => {
+		const command = input?.command;
+		// bg-bash answers pi-bg-* itself; a command that opens with a sleep or a poll already times itself
+		if (typeof command !== "string" || /\bpi-bg-(wait|stop)\b|^\s*(sleep|until|while)\b/.test(command)) return;
+		const at = siblings.findIndex((c) => c.id === id);
+		const needed = siblings.slice(0, Math.max(at, 0)).filter((c) => !c.ended && madePaths(c.name, c.input).some((p) => namesPath(command, p)));
+		if (needed.length === 0) return;
+		dir ??= mkdtempSync(join(tmpdir(), "pi-order-"));
+		for (const c of needed) c.marker ??= join(dir, String(++markers));
+		// the wait ends with pi itself, should it die
+		const waits = needed.map((c) => `until [ -e ${c.marker} ]; do [ -d /proc/${process.pid} ] || exit 1; sleep 0.05; done`);
+		input.command = `${waits.join("; ")} # added by pi: an earlier call of this message writes a file named here\n${command}`;
+		// the wait must not use up the call's own time
+		if (typeof input.timeout === "number") input.timeout += Math.max(...needed.map((c) => (c.name === "bash" ? (c.input?.timeout ?? 600) : 10)));
+	};
+
 	const pathNotes = new Map<string, string>();
 	pi.on("tool_result", (event: any) => {
 		const note = pathNotes.get(event?.toolCallId);
@@ -550,6 +621,7 @@ export default function (pi: ExtensionAPI) {
 		if (event.toolName === "bash") {
 			const note = fixPgrepSelfMatch(input);
 			if (note !== undefined && typeof event.toolCallId === "string") pathNotes.set(event.toolCallId, note);
+			waitForSiblings(event.toolCallId, input);
 			return undefined;
 		}
 		dropPlaceholders(event?.toolName, input);

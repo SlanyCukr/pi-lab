@@ -82,4 +82,24 @@ assert.deepEqual(warm(warmEvent), { action: "stop" });
 const childHandlers = {};
 mod.default({ on: (ev, fn) => (childHandlers[ev] = fn), getActiveTools: () => ["read", "ask_parent"] });
 assert.equal(childHandlers.cache_warming_decision(warmEvent), undefined);
-console.log("cache-ttl: 15 checks passed");
+// 9. 1-hour breakpoints for a session with a user; a headless run and a sub-agent keep pi's 5 minutes and its warmer
+delete process.env.PI_CACHE_TTL_MAIN;
+const payload = () => ({
+	model: "claude-opus-5-6",
+	system: [{ type: "text", text: "s", cache_control: { type: "ephemeral" } }],
+	tools: [],
+	messages: [{ role: "user", content: [{ type: "text", text: "go", cache_control: { type: "ephemeral" } }] }],
+});
+const sent = (handlers, ctx) => handlers.before_provider_request({ payload: payload() }, ctx)?.messages[0].content[0].cache_control.ttl;
+assert.equal(sent(load(), { hasUI: true }), "1h");
+assert.equal(sent(load(), { hasUI: false }), undefined);
+assert.equal(sent(childHandlers, { hasUI: true }), undefined);
+assert.deepEqual(warm(warmEvent, { hasUI: true }), { action: "stop" });
+assert.equal(warm(warmEvent, { hasUI: false }), undefined);
+process.env.PI_CACHE_TTL_MAIN = "1h"; // the variable wins over the mode, both ways
+assert.equal(sent(load(), { hasUI: false }), "1h");
+assert.deepEqual(warm(warmEvent, { hasUI: false }), { action: "stop" });
+process.env.PI_CACHE_TTL_MAIN = "5m";
+assert.equal(sent(load(), { hasUI: true }), undefined);
+assert.equal(warm(warmEvent, { hasUI: true }), undefined);
+console.log("cache-ttl: 24 checks passed");

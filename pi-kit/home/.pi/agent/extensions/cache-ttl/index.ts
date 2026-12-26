@@ -1,5 +1,5 @@
 /**
- * cache-ttl — 1-hour prompt cache for the main session, 5 minutes for sub-agents.
+ * cache-ttl — 1-hour prompt cache for a main session with a user, 5 minutes for sub-agents and headless runs.
  *
  * pi marks Anthropic cache breakpoints `{type: "ephemeral"}` (5 minutes) unless
  * PI_CACHE_RETENTION=long is set, and that variable would apply to every session in
@@ -10,7 +10,10 @@
  *
  * So: leave the variable unset, and in the main session rewrite the breakpoints of an
  * Anthropic request to `ttl: "1h"`. Sub-agents are left as pi built them.
- * Env: PI_CACHE_TTL_MAIN (default "1h"; "5m" switches this off), PI_CACHE_TTL_DEBUG.
+ * A headless run (`pi -p`, ctx.hasUI false) keeps pi's 5 minutes too (2026-12-26): no user makes it wait, and pi's
+ * warmer holds the entry through a long tool call. On 12-25 the agents on msa2 paid $99 for 1-hour writes; at the
+ * 5-minute price with the refreshes that is $65.
+ * Env: PI_CACHE_TTL_MAIN ("1h" or "5m" for every main session, whatever its mode), PI_CACHE_TTL_DEBUG.
  *
  * System-prompt pin (2026-09-23). pi 0.87.1 starts a turn for a `sendMessage(..., {triggerTurn})`
  * custom message (bg-bash "finished", sub-agent notifications, compact-at) through
@@ -32,12 +35,12 @@
  * pi-lens run with one, head changes went 14 -> 0, misses 9 -> 5 (all in the first few turns after
  * the change) and cache writes -45 %. Env: PI_SYSTEM_FOLD=0 turns it off.
  *
- * No cache warming in the main session (2026-11-11). pi's cache warmer (`cacheWarming`, default "streaming")
+ * No cache warming in a main session with 1-hour entries (2026-11-11). pi's cache warmer (`cacheWarming`, default "streaming")
  * re-sends the last request with a one-token cap while a long tool call runs, every 90 % of the TTL it reads
  * from PI_CACHE_RETENTION: 270 s, since that is unset. It stops one hour after the real request. The main
  * session's entries are 1 h ones (written here), so every such refresh lands on a live entry and buys nothing:
  * 575 refreshes in 14 days, all in main sessions, $21.29, while no main-session tool call ran past 60 min.
- * The main session answers `cache_warming_decision` with "stop"; sub-agents keep pi's decision.
+ * Such a session answers `cache_warming_decision` with "stop"; sub-agents and headless runs keep pi's decision.
  */
 
 import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
@@ -47,7 +50,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const TTL = process.env.PI_CACHE_TTL_MAIN ?? "1h";
+const ttlOf = (ctx: any): string => process.env.PI_CACHE_TTL_MAIN ?? (ctx?.hasUI === false ? "5m" : "1h");
 
 // Prefix-divergence log (2026-09-24): some main-session requests after an 8-35 min pause
 // read only the system prompt from cache although every write is 1 h. This records, per
@@ -189,27 +192,27 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	// See the header: a 1 h entry outlives pi's whole warming window, so a refresh only re-reads the context.
-	pi.on("cache_warming_decision", () => (TTL === "1h" && !isChild() ? { action: "stop" } : undefined));
+	pi.on("cache_warming_decision", (_event: any, ctx: any) => (ttlOf(ctx) === "1h" && !isChild() ? { action: "stop" } : undefined));
 
-	pi.on("before_provider_request", (event: any) => {
+	pi.on("before_provider_request", (event: any, ctx: any) => {
 		const pinnedPayload = pinSystemPrompt(event.payload);
-		const ttlPayload = markTtl(pinnedPayload ?? event.payload);
+		const ttlPayload = markTtl(pinnedPayload ?? event.payload, ttlOf(ctx));
 		logDivergence(ttlPayload ?? pinnedPayload ?? event.payload);
 		return ttlPayload ?? pinnedPayload;
 	});
 
-	const markTtl = (payload: any): any => {
+	const markTtl = (payload: any, ttl: string): any => {
 		// Anthropic messages shape only: `system` blocks plus `messages`, breakpoints as cache_control
-		if (TTL !== "1h" || !payload || !Array.isArray(payload.messages) || !("system" in payload) || isChild()) return undefined;
+		if (ttl !== "1h" || !payload || !Array.isArray(payload.messages) || !("system" in payload) || isChild()) return undefined;
 
 		// Only where Anthropic defines breakpoints: system blocks, tool definitions and
 		// message content blocks. Tool inputs and schemas may hold a `cache_control` key
 		// of their own and are passed through untouched.
 		let changed = false;
 		const mark = (block: any): any => {
-			if (!block || typeof block !== "object" || block.cache_control?.type !== "ephemeral" || block.cache_control.ttl === TTL) return block;
+			if (!block || typeof block !== "object" || block.cache_control?.type !== "ephemeral" || block.cache_control.ttl === ttl) return block;
 			changed = true;
-			return { ...block, cache_control: { ...block.cache_control, ttl: TTL } };
+			return { ...block, cache_control: { ...block.cache_control, ttl } };
 		};
 		const blocks = (list: any): any => (Array.isArray(list) ? list.map(mark) : list);
 		const next = {
@@ -218,7 +221,7 @@ export default function (pi: ExtensionAPI) {
 			tools: blocks(payload.tools),
 			messages: payload.messages.map((message: any) => (Array.isArray(message?.content) ? { ...message, content: blocks(message.content) } : message)),
 		};
-		if (changed && process.env.PI_CACHE_TTL_DEBUG) console.error(`[cache-ttl] ${payload.model}: breakpoints set to ${TTL}`);
+		if (changed && process.env.PI_CACHE_TTL_DEBUG) console.error(`[cache-ttl] ${payload.model}: breakpoints set to ${ttl}`);
 		return changed ? next : undefined;
 	};
 }
