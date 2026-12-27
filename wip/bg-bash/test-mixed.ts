@@ -75,7 +75,7 @@ same("pi-bg-wait bg1; echo 'then pi-bg-wait bg2'", m({ ops: [w("bg1")], joins: [
 	fs.mkdirSync(path.join(dir, "node_modules", "@earendil-works"), { recursive: true });
 	fs.symlinkSync(piPkg, path.join(dir, "node_modules", "@earendil-works", "pi-coding-agent"));
 	fs.symlinkSync(path.join(piPkg, "node_modules", "typebox"), path.join(dir, "node_modules", "typebox"));
-	for (const f of ["index.ts", "loop.ts", "mixed.ts"]) fs.copyFileSync(path.join(here, f), path.join(dir, f));
+	for (const f of ["index.ts", "loop.ts", "lost.ts", "mixed.ts"]) fs.copyFileSync(path.join(here, f), path.join(dir, f));
 	const mod = await import(path.join(dir, "index.ts"));
 	const handlers: Record<string, Function[]> = {};
 	let tool: any;
@@ -91,7 +91,7 @@ same("pi-bg-wait bg1; echo 'then pi-bg-wait bg2'", m({ ops: [w("bg1")], joins: [
 		appendEntry: () => {},
 	};
 	mod.default(pi);
-	const ctx: any = { cwd: dir, hasUI: false, isIdle: () => false, sessionManager: { getSessionId: () => "t", getSessionFile: () => undefined } };
+	const ctx: any = { cwd: dir, hasUI: false, isIdle: () => false, sessionManager: { getSessionId: () => "t", getSessionFile: () => undefined, getBranch: () => [] } };
 	const fire = (ev: string, e: any = {}) => (handlers[ev] ?? []).map((fn) => fn({ type: ev, ...e }, ctx)).find((r) => r !== undefined);
 	const check = (name: string, ok: boolean, info = "") => {
 		console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` ${info}`}`);

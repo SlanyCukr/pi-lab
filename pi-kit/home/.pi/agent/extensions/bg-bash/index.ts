@@ -57,6 +57,8 @@
  * pi-web evicts a session after 10 idle minutes; while a handed-off command runs or a loop is
  * scheduled, this extension holds the session through pi-web's session-liveness registry.
  *
+ * After a reload or restart (lost.ts, 2026-12-27) the next run starts with the list of the commands that ended with it.
+ *
  * Known limit: a job that finishes in the instant between a prompt being submitted and
  * this extension's `input` handler running (another extension's async input handler
  * is awaiting) can start a turn first; pi then rejects the prompt with "Agent is
@@ -69,13 +71,14 @@
 
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, statSync, unlinkSync, writeSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir, tmpdir, uptime } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { createBashToolDefinition, type ExtensionAPI, getAgentDir, getShellConfig } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { registerLoops } from "./loop.ts";
+import { type Lost, lostJobs, lostNotice } from "./lost.ts";
 import { splitMixed } from "./mixed.ts";
 
 const AUTO_MS = Number(process.env.PI_BG_BASH_AUTO_SECONDS ?? 240) * 1000;
@@ -249,6 +252,9 @@ export default function (pi: ExtensionAPI) {
 	let lastCtx: any;
 	let retry: ReturnType<typeof setTimeout> | undefined;
 	let shuttingDown = false;
+	// commands of this session that ended with the process before this one; told with the next run
+	let lost: Lost[] = [];
+	let lastEntryAt = 0;
 
 	const isChild = () => {
 		try {
@@ -457,6 +463,14 @@ export default function (pi: ExtensionAPI) {
 	pi.on("before_agent_start", (_event, ctx) => {
 		lastCtx = ctx;
 		agentRunning = true;
+		// a sub-agent started with its parent's conversation sees the parent's commands, which still run
+		const gone = isChild() ? [] : lost;
+		lost = [];
+		if (gone.length === 0) return undefined;
+		const clock = (at: number) => new Date(at).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
+		const bootedAt = Date.now() - uptime() * 1000;
+		const content = lostNotice(gone, lastEntryAt ? clock(lastEntryAt) : undefined, lastEntryAt && bootedAt > lastEntryAt ? clock(bootedAt) : undefined, existsSync);
+		return { message: { customType: "bg-bash", content, display: true } };
 	});
 	pi.on("agent_start", (_event, ctx) => {
 		lastCtx = ctx;
@@ -538,6 +552,9 @@ export default function (pi: ExtensionAPI) {
 		shuttingDown = false;
 		registry.add(groups);
 		holdSession(ctx);
+		const entries: any[] = ctx.sessionManager.getBranch();
+		lost = lostJobs(entries);
+		lastEntryAt = Date.parse(entries.at(-1)?.timestamp ?? "") || 0;
 	});
 	pi.on("session_shutdown", () => {
 		shuttingDown = true;

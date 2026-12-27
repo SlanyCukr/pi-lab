@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
-import { controlCharProblem, dropPlaceholders, fixCrEscapes, fixEscapedEdits, fixGrepPattern, fixPgrepSelfMatch, fixSrcPath, placeholderProblem, madePaths, namesPath, rgParses, tabProblem } from "./index.ts";
+import { controlCharProblem, dropPlaceholders, fixCrEscapes, fixEscapedEdits, fixGrepPattern, fixPgrepSelfMatch, fixSrcPath, folderNote, placeholderProblem, madePaths, namesPath, rgParses, tabProblem } from "./index.ts";
 import extension from "./index.ts";
 import { tmpdir } from "node:os";
 const D = mkdtempSync(`${tmpdir()}/argfix-`);
@@ -275,5 +275,19 @@ ok(!namesPath("python3 ba.py; cat a.pyc a.py.bak", "/tmp/d/a.py") && !namesPath(
   ok((await run(dead)).endsWith("rc=1"), "pi gone: the wait ends");
   h.session_shutdown({});
   ok(!/pi-order/.test(spawnSync("bash", ["-c", `ls -d ${b.command.match(/-e (\S+)\/\d+ /)[1]} 2>/dev/null`], { encoding: "utf8" }).stdout), "its folder is removed at the end");
+}
+{
+  mkdirSync(`${D}/in/judge`, { recursive: true }); for (const n of ["10.txt", "2.txt", "1.txt"]) writeFileSync(`${D}/in/${n}`, "x");
+  const all = `${D}/in has 4 entries: 1.txt, 2.txt, 10.txt, judge/`;
+  ok(folderNote("in", D) === all && folderNote("in/", D) === all && folderNote(`${D}/in/3.txt`, "/") === all && folderNote("in/no/such/3.txt", D) === all, "a folder, and a missing file in it, or below it: its names");
+  ok(folderNote("in/judge/1.txt", D) === `${D}/in/judge has 0 entries`, "an empty folder says so");
+  mkdirSync(`${D}/big`); for (let n = 0; n < 300; n++) writeFileSync(`${D}/big/${n % 100 ? "shot" : "page"}-${n}.png`, "");
+  ok(folderNote("big/page-x.png", D) === `${D}/big has 300 entries, those starting with "pag": page-0.png, page-100.png, page-200.png`, "a big folder: the names that start like the missing one");
+  ok(folderNote("big/zzz.png", D) === `${D}/big has 300 entries, those starting with "zzz"` && folderNote("big", D)!.split(",").length === 61, "a big folder: none like it, or the first 60");
+  ok(folderNote("/root/x", D) === undefined && folderNote(undefined, D) === undefined, "a folder this user cannot list, no path: nothing");
+  const h: any = {}; extension({ on: (e: string, f: any) => { h[e] = f; } } as any);
+  const res = (text: string, isError = true, toolName = "read") => h.tool_result({ toolName, toolCallId: "r", isError, input: { path: "in/3.txt" }, content: [{ type: "text", text }] }, { cwd: D });
+  ok(res("ENOENT: no such file or directory, access 'x'").content[1].text === all && res("EISDIR: illegal operation on a directory, read").content.length === 2, "added behind the error");
+  ok(res("ENOENT: a file about errors", false) === undefined && res("Offset 9 is beyond end of file") === undefined && res("ENOENT: x", true, "bash") === undefined, "a good read, another error, another tool: untouched");
 }
 process.exit(fail);

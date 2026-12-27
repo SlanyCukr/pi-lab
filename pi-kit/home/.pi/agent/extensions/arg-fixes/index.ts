@@ -71,15 +71,19 @@
  *    as needing it when it names a path that the earlier `write`, `edit` or bash call writes (`madePaths`); all other
  *    calls still run together.
  *
+ * 10. `read` on a folder or on a missing file. Agents that have only `read` cannot list a folder, so they guess file names
+ *    until one fails (`judge/02.txt`, `judge/03.txt`, `judge`, `objections.json`). 2026-12-24..27 on msa2: 450 of 8,418
+ *    reads failed this way. The error now ends with the names in that folder, or in the nearest one that exists.
+ *
  * `tool_call` handlers may mutate `event.input` before the tool runs (no re-validation follows);
  * the assistant message in the session keeps what the model wrote, so the prompt cache is not
  * touched.
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 // tool -> optional string parameters where "null" / "undefined" / "" / "none" can only mean "not set"
@@ -262,6 +266,7 @@ export function placeholderProblem(input: any): string | undefined {
 	return undefined;
 }
 
+const MAX_NAMES = 60;
 const PATH_TOOLS = new Set(["read", "grep", "find", "ls"]);
 
 /** Points a missing path that has a `src` segment at the one existing path without it; returns the note, or undefined. Exported for the test. */
@@ -282,6 +287,29 @@ export function fixSrcPath(input: any, cwd: string): string | undefined {
 	const [path] = found;
 	input.path = path;
 	return `Note: ${given} does not exist, so this call used ${path} (the same path without its "src" directory).`;
+}
+
+/** What a failed `read` could have opened: the folder it named, or the nearest folder above a missing file. Exported for the test. */
+export function folderNote(given: unknown, cwd: string): string | undefined {
+	if (typeof given !== "string" || given === "") return undefined;
+	const p = given.replace(/^@/, "").replace(/^~(?=\/|$)/, homedir());
+	const asked = isAbsolute(p) ? p : resolve(cwd, p);
+	let dir = asked;
+	let entries;
+	try {
+		while (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) dir = dirname(dir);
+		entries = readdirSync(dir, { withFileTypes: true });
+	} catch {
+		return undefined; // a folder this user cannot list
+	}
+	const all = entries.map((e) => (e.isDirectory() ? `${e.name}/` : e.name)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+	// a big folder: only what starts like the missing name
+	const start = asked === dir ? "" : asked.slice(dir.length).replace(/^\//, "").slice(0, 3).toLowerCase();
+	const near = all.length > MAX_NAMES && start ? all.filter((n) => n.toLowerCase().startsWith(start)) : all;
+	const shown = near.slice(0, MAX_NAMES);
+	const count = `${all.length} ${all.length === 1 ? "entry" : "entries"}`;
+	const which = shown.length === all.length ? "" : near.length < all.length ? `, those starting with "${start}"` : `, the first ${shown.length}`;
+	return `${dir} has ${count}${which}${shown.length ? `: ${shown.join(", ")}` : ""}`;
 }
 
 const PI_RG = join(homedir(), ".pi/agent/bin/rg");
@@ -594,7 +622,11 @@ export default function (pi: ExtensionAPI) {
 	};
 
 	const pathNotes = new Map<string, string>();
-	pi.on("tool_result", (event: any) => {
+	pi.on("tool_result", (event: any, ctx: any) => {
+		if (event?.toolName === "read" && event.isError && /^(ENOENT|EISDIR)\b/.test(event.content?.[0]?.text ?? "")) {
+			const listing = folderNote(event.input?.path, ctx?.cwd ?? process.cwd());
+			if (listing) return { content: [...event.content, { type: "text", text: listing }] };
+		}
 		const note = pathNotes.get(event?.toolCallId);
 		if (note === undefined) return undefined;
 		pathNotes.delete(event.toolCallId);
