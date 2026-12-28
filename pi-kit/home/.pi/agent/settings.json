@@ -4,7 +4,7 @@
   "steeringMode": "one-at-a-time",
   "followUpMode": "one-at-a-time",
   "defaultThinkingLevel": "high",
-  "shellCommandPrefix": "unset NODE_ENV",
+  "shellCommandPrefix": "unset NODE_ENV PI_WEB_PASSWORD",
   "packages": [
     "npm:pi-web-access",
     "npm:@gotgenes/pi-permission-system@40.3.0",

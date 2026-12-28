@@ -1,35 +1,48 @@
 import { appendFileSync } from "node:fs";
 
-// Scratch probe: log what actually goes over the wire to Anthropic /v1/messages,
-// after every extension and transport wrapper has shaped the request.
-// Output file: $WIRE_PROBE_OUT (one JSON line per request). No headers are logged.
+// Scratch probe: what goes over the wire to a model (fetch body or WebSocket frame) after every extension shaped it.
+// One JSON line per request in $WIRE_PROBE_OUT: { t, url, model, system, tools: { name: description }, body }. No headers.
+// Diff two runs' `body` for prompt-cache changes; after-update.sh checks `system` and `tools`.
 const out = process.env.WIRE_PROBE_OUT;
-const orig = globalThis.fetch;
+
+const text = (c: any): string => (typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => x?.text ?? "").join("\n") : (c?.text ?? (c?.parts ? text(c.parts) : "")));
+
+function log(url: string, raw: unknown) {
+	if (typeof raw !== "string" || !raw.startsWith("{")) return;
+	const p = JSON.parse(raw);
+	const items: any[] = Array.isArray(p.input) ? p.input : Array.isArray(p.messages) ? p.messages : [];
+	if (!p.model || (!items.length && !p.input)) return;
+	// pi 1.10 sends the tools of an openai/* session as `input` items of type additional_tools
+	const tools: any[] = [...(p.tools ?? []), ...items.filter((x) => x?.type === "additional_tools").flatMap((x) => x.tools ?? [])];
+	const system = [p.system, p.instructions, p.system_instruction, ...items.filter((x) => x?.role === "system" || x?.role === "developer").map((x) => x.content)];
+	appendFileSync(out!, `${JSON.stringify({
+		t: Date.now(), url: url.replace(/\?.*/, ""), model: p.model, system: system.map(text).filter(Boolean).join("\n----BLOCK----\n"),
+		tools: Object.fromEntries(tools.map((x) => [x.name ?? x.function?.name ?? x.type, x.description ?? x.function?.description ?? ""])), body: p,
+	})}\n`);
+}
+
 if (out && !(globalThis as any).__wireProbe) {
 	(globalThis as any).__wireProbe = true;
-	globalThis.fetch = async (input: any, init?: any) => {
+	const safe = (url: string, raw: unknown) => {
 		try {
-			const url = typeof input === "string" ? input : input?.url ?? String(input);
-			if (url.includes("/v1/messages") && typeof init?.body === "string") {
-				const p = JSON.parse(init.body);
-				const sys = Array.isArray(p.system) ? p.system : [{ text: String(p.system ?? "") }];
-				appendFileSync(
-					out,
-					JSON.stringify({
-						t: Date.now(),
-						model: p.model,
-						systemBlocks: sys.map((b: any) => ({ len: (b.text ?? "").length, cache: Boolean(b.cache_control), head: (b.text ?? "").slice(0, 160) })),
-						systemText: sys.map((b: any) => b.text ?? "").join("\n----BLOCK----\n"),
-						tools: (p.tools ?? []).map((x: any) => x.name),
-						messages: (p.messages ?? []).length,
-					}) + "\n",
-				);
-			}
+			log(url, raw);
 		} catch (e) {
-			appendFileSync(out, JSON.stringify({ err: String(e) }) + "\n");
+			appendFileSync(out, `${JSON.stringify({ err: String(e) })}\n`);
 		}
+	};
+	const orig = globalThis.fetch;
+	globalThis.fetch = async (input: any, init?: any) => {
+		safe(typeof input === "string" ? input : (input?.url ?? String(input)), init?.body);
 		return orig(input, init);
 	};
+	const proto = (globalThis as any).WebSocket?.prototype;
+	if (proto?.send) {
+		const send = proto.send;
+		proto.send = function (data: any) {
+			safe(String(this.url ?? ""), data);
+			return send.call(this, data);
+		};
+	}
 }
 
 export default function () {}

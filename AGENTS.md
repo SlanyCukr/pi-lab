@@ -4,7 +4,7 @@ Workbench for the user's pi coding-agent setup: research, tests and dev copies o
 The live configuration is NOT in this folder; this folder documents and tests it.
 
 `REPORT.md` is the log. Its "Current setup" section at the top is the source of truth for what is installed;
-read it before changing anything. Below it: open items, gotchas, decisions (with the reason), and a one-line history.
+read it before changing anything. Below it: open items, gotchas and a one-line history; decisions with their reasons are in `DECISIONS.md`.
 
 ## This copy
 
@@ -23,6 +23,7 @@ Host-specific details (host name, public URLs, services, the find-gaps loop and 
 | Patched advisor package | `~/.pi/agent/local-packages/rpiv-advisor` |
 | Advisor / pi-lens config | `~/.config/rpiv-advisor/advisor.json`, `~/.pi-lens/config.json` |
 | Skills | `~/.agents/skills/` (disabled ones in `~/.agents/skills.disabled/`) |
+| Check after updating pi, pi-web or a package | `~/pi-lab/update-lab/after-update.sh` |
 | Sessions | `~/.pi/agent/sessions/` |
 | pi-web service + password | `~/.config/systemd/user/pi-web.service`, `~/.config/pi-web/env` |
 | Claude Code version for Anthropic auth | none set: pi-anthropic-auth ≥3.1 follows pi's version and retries on `claude_code_version_too_old`. A `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION` pin would disable that (removed 2026-09-23) |
@@ -33,7 +34,7 @@ Host-specific details (host name, public URLs, services, the find-gaps loop and 
 - **This folder is the public repo `github.com/SlanyCukr/pi-lab`.** After a change: `pi-kit/export.sh` if the live setup changed, then `git add -A`, `gitleaks dir` over the staged files (`git ls-files` copied to a temp dir) plus a grep for plain-text passwords, commit, push. Nothing derived from sessions, no credentials, no find-gaps loop (see `.gitignore`).
 - **No backup folders.** The user never opens them (2026-09-29). Rollback is the `wip/` dev copy, the pi-kit copy or the previous package version; for a live file with neither, note the old value in the REPORT History line.
 - **Develop extensions in `wip/`, then copy to `~/.pi/agent/extensions/`.** Keep the dev copy and the live copy in sync.
-- **Update `REPORT.md` after every change, briefly:** fix "Current setup" if what is installed changed; add or edit one bullet under "Decisions and why" (what, why, key number, date) or "How to work here" for a new gotcha; add one line to "History". No run tables or long verification narratives; keep the file under ~30 KB. Detailed notes for a big piece of work go next to its code (e.g. `wip/<name>/DESIGN-*.md`).
+- **Update `REPORT.md` after every change, briefly:** fix "Current setup" if what is installed changed; add or edit one bullet in `DECISIONS.md` (what, why, key number, date) or "How to work here" for a new gotcha; add one line to "History". No run tables or long verification narratives; keep the file under ~30 KB. Detailed notes for a big piece of work go next to its code (e.g. `wip/<name>/DESIGN-*.md`).
 - **Clean up after tests:** use `--no-session` or trash test session folders; keep scratch in `/tmp`.
 - **Verify with real runs, not by reading config.** A change is done when a real pi turn shows it working (the session JSONL records the model, errors and tool calls).
 - **`pi -p` from a script or background shell needs `< /dev/null`**, or it blocks forever.
