@@ -2,7 +2,7 @@
 
 Log of the user's pi setup: what is installed, why, and what was tried.
 
-## Current setup (as of 2026-12-28, pi 1.12.0; pi-web still brings 1.10.0)
+## Current setup (as of 2026-12-29, pi 1.12.0, also in pi-web)
 
 This section is the source of truth; the sections below explain how it got here.
 
@@ -42,7 +42,7 @@ Other config: `~/.pi/agent/APPEND_SYSTEM.md` (ADHD style, lean since 2026-09-24;
 
 Public repo: `~/pi-lab` is `github.com/SlanyCukr/pi-lab` (since 2026-10-05; no loop, no session data). Portable copy `pi-kit/`: `export.sh` snapshots this setup, `install.sh --sub copilot|codex|openai` installs it, `server/` installs a headless host, `box/` has a Docker image and a credential-free test. See its README and "Decisions: portable kit".
 
-Browser UI: `@agegr/pi-web` 0.22.2 (pins pi 1.10.0, the same version as the CLI; installed 2026-12-12 by `wip/pi-update-1.10/switch-web.sh`, which puts 0.18.0 back when the new version does not answer: its result is in `wip/pi-update-1.10/web-verify.log`), user service `~/.config/systemd/user/pi-web.service` on `127.0.0.1:30141`,
+Browser UI: `@agegr/pi-web` 0.26.1 (pins pi 1.12.0, the same version as the CLI; installed 2026-12-29 by `wip/pi-update-1.12/switch-web.sh`, which puts 0.22.2 back when the new version does not answer: its result is in `wip/pi-update-1.12/web-verify.log`), user service `~/.config/systemd/user/pi-web.service` on `127.0.0.1:30141`,
 public through a Cloudflare tunnel since 2026-10-04 (URL in `AGENTS.override.md`, not in git); password in `~/.config/pi-web/env`. See "Decisions: pi-web".
 find-gaps loop and board: user units on the Pi; host details in `AGENTS.override.md`. V2 (`wip/find-gaps/V2.md`): finder, implementer, fresh reviewer. Since 2026-12-13 the loop service overrides the defaults above: Astra for discovery and Explore; Claude Opus 5.6 (2026-12-21; Opus 5.5 before) for implementation and repairs. Since 2026-12-18 `FG_REVIEW_MODEL=cross` pairs reviewers cross-model (Astra reviews Opus batches, Opus 5.6 reviews Astra batches), and loop sessions have three read-only locked-model subagents (`Explore` on Astra, `sweep` on Opus 5.6 for class-wide sibling checks before review, `critic` on Astra since 2026-12-22 for cross-vendor critique and journey judging; global `worker`/`reviewer` stay off) plus thin per-model prompt overlays (`model/{astra,opus,fable}.md`) appended to top-level roles and subagents. Each review starts in a separate session. Without Claude OAuth or room under its configured pace, Astra takes the affected role or subagent. No GLM or advisor. The settings persist across starts. The bounded trial ended on 2026-12-13; the owner started the loop again on 2026-12-16 09:42 (720 h limit). The deadline limits new cycles, not work already in progress. Boot resumes only interrupted default runs. The loop service gets up to two CPU equivalents and a soft 5 GiB RAM limit. Within that budget a read-only finder can prepare leads while the implementer finishes one reader task. Review follows the batch immediately. Routine backend checks use the revision's `make typecheck`; full checks and older app-only ty revisions also run strict Pyright. See `wip/find-gaps/V2.md`.
 
@@ -132,6 +132,7 @@ In `DECISIONS.md` (own file since 2026-12-28).
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`. Lines before 2026-12-24: `HISTORY.md`.
 
+- 2026-12-29 — pi-web 0.22.2 -> 0.26.1 on the Pi. Opus 5.6 and slow commands measured (602 box sessions that changed files): commands are 70 % of the time, 48 % of slow checks share a command with an edit; two rules for the box's builders.
 - 2026-12-29 — `tool-trim`: the `subagent` description asks for a brief with the goal and the user's words, without a list of checks; `GUIDANCE.md` has Opus 5.6 and Sonnet 5.6; private project notes 34,462 → 24,302 characters (host history now in a file read on demand).
 - 2026-12-29 — Harness review: answers written while the user is away stand alone (`bg-bash` `away.ts`; 42 answers in one night); background commands name `pi-bg-stop`; msa2 script against third repairs of one file. `reviews/2026-12-29.md`
 - 2026-12-28 — pi-lens 4.7.0 -> 4.9.0 and pi-anthropic-auth 3.9.0 -> 3.9.1 (both machines), pi 1.11.0 -> 1.12.0 and pi-web 0.22.2 -> 0.26.1 on msa2, box permission fix of 12-25 run there (deny rule and `timeout` tested with Opus and Astra). pi-web here waits for the user: `wip/pi-update-1.12/switch-web.sh` (restart ends the main session; rolls back by itself).
