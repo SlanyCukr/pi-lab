@@ -59,6 +59,8 @@
  *
  * After a reload or restart (lost.ts, 2026-12-27) the next run starts with the list of the commands that ended with it.
  *
+ * A run started while the user is away (away.ts, 2026-12-29) is asked for an answer that stands alone.
+ *
  * Known limit: a job that finishes in the instant between a prompt being submitted and
  * this extension's `input` handler running (another extension's async input handler
  * is awaiting) can start a turn first; pi then rejects the prompt with "Agent is
@@ -66,7 +68,7 @@
  * inside pi.
  *
  * Env: PI_BG_BASH_AUTO_SECONDS (240, 0 = never), PI_BG_BASH_MAX_JOBS (8),
- * PI_BG_BASH_TAIL_BYTES (6000), PI_BG_BASH_MONITOR_GAP_SECONDS (300), PI_LOOP_MAX_DAYS (7).
+ * PI_BG_BASH_AWAY_MINUTES (30), PI_BG_BASH_TAIL_BYTES (6000), PI_BG_BASH_MONITOR_GAP_SECONDS (300), PI_LOOP_MAX_DAYS (7).
  */
 
 import { spawn } from "node:child_process";
@@ -77,11 +79,13 @@ import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { createBashToolDefinition, type ExtensionAPI, getAgentDir, getShellConfig } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { awayNotice } from "./away.ts";
 import { registerLoops } from "./loop.ts";
 import { type Lost, lostJobs, lostNotice } from "./lost.ts";
 import { splitMixed } from "./mixed.ts";
 
 const AUTO_MS = Number(process.env.PI_BG_BASH_AUTO_SECONDS ?? 240) * 1000;
+const AWAY_MS = Number(process.env.PI_BG_BASH_AWAY_MINUTES ?? 30) * 60_000;
 const MAX_JOBS = Number(process.env.PI_BG_BASH_MAX_JOBS ?? 8);
 const TAIL_BYTES = Number(process.env.PI_BG_BASH_TAIL_BYTES ?? 6000);
 const KEEP_MS = Number(process.env.PI_BG_BASH_KEEP_SECONDS ?? 600) * 1000; // a finished job stays waitable this long after its result is out
@@ -304,6 +308,15 @@ export default function (pi: ExtensionAPI) {
 	};
 	const busy = () => agentRunning || Date.now() < reservedUntil || Date.now() < compactingUntil || piBusy();
 
+	// what a run that no user waits for has to know about its answer; a stale ctx throws
+	const away = (): string => {
+		try {
+			return lastCtx?.hasUI ? awayNotice(lastCtx.sessionManager.getBranch(), Date.now(), AWAY_MS) : "";
+		} catch {
+			return "";
+		}
+	};
+
 	const flush = () => {
 		if (retry) clearTimeout(retry);
 		retry = undefined;
@@ -316,7 +329,7 @@ export default function (pi: ExtensionAPI) {
 		// Messages first, all in one; a loop tick waits for the next idle moment, since both
 		// start a run. Entries that render to nothing (a stopped monitor) just drop out.
 		const content = takeMessages(false);
-		if (content) return send(content);
+		if (content) return send([content, away()].filter(Boolean).join("\n\n"));
 		for (let i = queued.findIndex((entry) => entry.tick); i >= 0; i = queued.findIndex((entry) => entry.tick)) {
 			const text = queued.splice(i, 1)[0].render();
 			if (text) {
@@ -628,7 +641,7 @@ export default function (pi: ExtensionAPI) {
 			: headless
 				? `Its result will arrive as a message when it exits, so do not wait for it with sleep or a poll loop on its log: carry on with other work. This run ends when your turn ends, so once no other work is left, run the bash command \`pi-bg-wait ${job.id}\` (give a timeout): it returns the result as soon as the command exits.`
 				: `Its result will arrive as a message when it exits, so do not wait for it with sleep or poll it: carry on with other work, or end your turn if there is none.`;
-		return `${lead} ${next}\nProgress if needed: tail -n 20 ${job.log}\nStop it: kill -- -${job.pgid}`;
+		return `${lead} ${next}\nProgress if needed: tail -n 20 ${job.log}\nStop it: pi-bg-stop ${job.id}`;
 	};
 
 	/**
@@ -888,7 +901,7 @@ export default function (pi: ExtensionAPI) {
 		const seconds = Math.round((Date.now() - job.startedAt) / 1000);
 		return (
 			`${id} is still running after ${seconds}s.${cut ? ` Last ${TAIL_BYTES} bytes of the new output shown; full output: ${job.log}` : ""}\n` +
-			`${text || "(no new output)"}\n\nRun \`pi-bg-wait ${id}\` again to keep waiting, or stop it: kill -- -${job.pgid}`
+			`${text || "(no new output)"}\n\nRun \`pi-bg-wait ${id}\` again to keep waiting, or stop it: pi-bg-stop ${id}`
 		);
 	};
 
