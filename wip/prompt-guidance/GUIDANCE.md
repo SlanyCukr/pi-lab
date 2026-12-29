@@ -1,6 +1,6 @@
 # Prompting guidance for the models this setup uses
 
-Compiled 2026-11-21 from Anthropic's own pages, for edits to `~/.pi/agent/APPEND_SYSTEM.md`, `~/.pi/agent/agents/*.md`,
+Compiled 2026-11-21 (Opus 5.6 and Sonnet 5.6 added 2026-12-29) from Anthropic's own pages, for edits to `~/.pi/agent/APPEND_SYSTEM.md`, `~/.pi/agent/agents/*.md`,
 the tool descriptions in `tool-trim`, the advisor prompt and the find-gaps `SKILL.md`. Read the rule here, then the
 source when the wording matters. `AUDIT.md` next to this file says what was checked against it and what changed.
 
@@ -42,8 +42,37 @@ Sources (each has a `.md` twin: append `.md` to the URL):
     invalidates the thinking blocks after it and the prompt cache. New instructions go in the newest turn. Prompt
     edits take effect in new sessions.
 13. **Measure one change at a time**, on your own tasks, with its token cost.
+14. **A brief for another agent gives the goal, not the method** (2026-12-29, from <https://github.com/joshp123/jjpstack>
+    `skills/prompting-models`): what the work is for, what hangs on the answer, the user's own words, what is known and
+    what is only assumed. A numbered list of checks or a report template makes the reader work to the list. Tried with
+    Opus 5.6, 3 briefs a side on one question: with the old line of the `subagent` description 3 of 3 held a list of
+    checks and a template, with the new one none; the answers and the cost were the same.
+15. **A limit carries its scope, its reason and its exception in one sentence**, and goes when the reason is gone.
 
-## Claude Fable 5.2 (main session, harness review)
+## Claude Opus 5.6 (main session, `worker`, box builders; since 2026-12)
+
+Guide: <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6>. Prompts for
+5.5 stay; change one only where the behaviour shows.
+
+- **Effort:** default `medium`; a level does not mean the same amount of thinking as on 5.5, so test on own tasks.
+- **Commands over 5 minutes** outlive the 5-minute cache: the 1-hour cache cut such tasks' cost by 20-25 % (`cache-ttl`).
+- **Compaction summaries** are longer: at least 16,000 output tokens, 64,000 at `xhigh` and `max`.
+- **Reads more than needed** in research; the guide's text against it is not meant for coding.
+- **Asks too often:** the guide's text against it also made the model follow system-prompt and tool rules less and
+  disturb other agents more. Not added: the append names what needs approval.
+- **Plan first:** one line on what it will do before the first tool call (the append has it).
+- **Hard to read:** remove old style rules before adding new ones.
+
+## Claude Sonnet 5.6 (`Explore`, joins and small repairs on the box)
+
+Guide: <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6>.
+
+- **Effort:** default `medium` (5.5: `high`); lower levels check less. We set `high`.
+- **Reports leave out important details:** ask for each change, and for what failed, was assumed or was not read.
+- **Changes nobody asked for:** "the smallest change that fully does what the user asked".
+- **Compaction** loses file paths: ask for them word for word.
+
+## Claude Fable 5.2
 
 - **Effort:** `high` is the default and gives most of the gain; `medium` suits interactive coding; above `high` gains
   are uneven. Effort does not change reply length: prompt for that.

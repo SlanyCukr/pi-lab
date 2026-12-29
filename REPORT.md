@@ -132,6 +132,7 @@ In `DECISIONS.md` (own file since 2026-12-28).
 
 find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`. Lines before 2026-12-24: `HISTORY.md`.
 
+- 2026-12-29 — `tool-trim`: the `subagent` description asks for a brief with the goal and the user's words, without a list of checks; `GUIDANCE.md` has Opus 5.6 and Sonnet 5.6; private project notes 34,462 → 24,302 characters (host history now in a file read on demand).
 - 2026-12-29 — Harness review: answers written while the user is away stand alone (`bg-bash` `away.ts`; 42 answers in one night); background commands name `pi-bg-stop`; msa2 script against third repairs of one file. `reviews/2026-12-29.md`
 - 2026-12-28 — pi-lens 4.7.0 -> 4.9.0 and pi-anthropic-auth 3.9.0 -> 3.9.1 (both machines), pi 1.11.0 -> 1.12.0 and pi-web 0.22.2 -> 0.26.1 on msa2, box permission fix of 12-25 run there (deny rule and `timeout` tested with Opus and Astra). pi-web here waits for the user: `wip/pi-update-1.12/switch-web.sh` (restart ends the main session; rolls back by itself).
 - 2026-12-28 — Harness review: shell commands no longer inherit the pi-web password (in 4 transcripts since 11-08); `update-lab/after-update.sh` checks pi after an update (1.12.0 passes); decisions moved to `DECISIONS.md`. `reviews/2026-12-28.md`

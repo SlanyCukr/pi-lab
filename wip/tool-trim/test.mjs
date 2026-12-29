@@ -65,7 +65,7 @@ assert.equal(mod.trimSystemText("P\n\n<tools>\n(none)\n\nAdditional tools may be
 // system prompt); a description without the list marker is left as the host wrote it
 const sub = mod.trimTool({ name: "subagent", description: "Long intro.\nCustom agents:\n- Explore: finds code\n- reviewer: reviews\n\nMore host text.", input_schema: { type: "object", properties: prop(["prompt", "model"]) } });
 assert.ok(sub.description.includes("- Explore: finds code\n- reviewer: reviews\n"), sub.description);
-for (const part of ["sees none of this conversation", "Not worth it for one known file", "Brief it as you would"]) assert.ok(sub.description.includes(part), part);
+for (const part of ["sees none of this conversation", "Not worth it for one known file", "Brief it as you would", "leave the method to it"]) assert.ok(sub.description.includes(part), part);
 assert.ok(!sub.description.includes("More host text") && !("model" in sub.input_schema.properties));
 assert.equal(mod.trimTool({ name: "subagent", description: "No list here.", input_schema: { type: "object", properties: {} } }).description, "No list here.");
 // 2026-11-21: when-to-use text lives in the descriptions, and the guideline lines that said the same are dropped
