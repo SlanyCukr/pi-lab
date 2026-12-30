@@ -130,8 +130,9 @@ In `DECISIONS.md` (own file since 2026-12-28).
 
 ## History
 
-find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`. Lines before 2026-12-24: `HISTORY.md`.
+find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `reviews/<date>.md`. Lines before 2026-12-25: `HISTORY.md`.
 
+- 2026-12-30 — Harness review: update for msa2 ready, not installed: a case only the reviewer constructed stops no release (98 of 184 blockers; 75 of 115 reviews failed), and a passed branch names its last repair. `reviews/2026-12-30.md`
 - 2026-12-29 — pi-web 0.22.2 -> 0.26.1 on the Pi. Opus 5.6 and slow commands measured (602 box sessions that changed files): commands are 70 % of the time, 48 % of slow checks share a command with an edit; two rules for the box's builders.
 - 2026-12-29 — `tool-trim`: the `subagent` description asks for a brief with the goal and the user's words, without a list of checks; `GUIDANCE.md` has Opus 5.6 and Sonnet 5.6; private project notes 34,462 → 24,302 characters (host history now in a file read on demand).
 - 2026-12-29 — Harness review: answers written while the user is away stand alone (`bg-bash` `away.ts`; 42 answers in one night); background commands name `pi-bg-stop`; msa2 script against third repairs of one file. `reviews/2026-12-29.md`
@@ -140,5 +141,3 @@ find-gaps details: `wip/find-gaps/DESIGN.md`. Daily harness review details: `rev
 - 2026-12-27 — Harness review: after a restart a session is told which background commands ended with it (`bg-bash`; 7 restarts, 19 commands, never told); a failed `read` names the files in the folder (`arg-fixes`; 41 and 102 reads became 8 and 7). `reviews/2026-12-27.md`.
 - 2026-12-26 — Harness review: calls of one message that depend on each other run in order (`arg-fixes`; 193 failures in 2 days on msa2); headless runs use the 5-minute cache (`cache-ttl`, about $34 a day there); `release.sh` names a hand-written READY. `reviews/2026-12-26.md`
 - 2026-12-25 — Harness review: a session-long monitor wakes the main session at most every 5 minutes (241 of its 326 runs were single queue lines, $42.9 of $74); the box's permission fix covers its new scripts. `reviews/2026-12-25.md`
-- 2026-12-24 — Grok: `xai` signed in with the user's subscription (`/login`), models `grok-4.3` to `grok-4.7`. New own extension `x-search` (dev `wip/x-search/`): adds xAI's hosted `x_search` to every `xai` request and drops the hosted call that pi took for a local tool ("Tool x_keyword_search not found"). Tested: real posts with likes and links, 46 s. Reads X only, cannot post. Rollback: delete `~/.pi/agent/extensions/x-search`.
-- 2026-12-24 — Harness review: permission package pinned at 40.3.0 (58.0.0 refused 237 commands on the new machine); `prereview.sh` without a deleted test; pi-kit on pi 1.11.0; older history in `HISTORY.md`. `reviews/2026-12-24.md`

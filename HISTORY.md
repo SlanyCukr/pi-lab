@@ -1,7 +1,9 @@
-# History before 2026-12-20
+# History before 2026-12-25
 
 Older lines of the History section of `REPORT.md`, unchanged and in their order there.
 
+- 2026-12-24 — Grok: `xai` signed in with the user's subscription (`/login`), models `grok-4.3` to `grok-4.7`. New own extension `x-search` (dev `wip/x-search/`): adds xAI's hosted `x_search` to every `xai` request and drops the hosted call that pi took for a local tool ("Tool x_keyword_search not found"). Tested: real posts with likes and links, 46 s. Reads X only, cannot post. Rollback: delete `~/.pi/agent/extensions/x-search`.
+- 2026-12-24 — Harness review: permission package pinned at 40.3.0 (58.0.0 refused 237 commands on the new machine); `prereview.sh` without a deleted test; pi-kit on pi 1.11.0; older history in `HISTORY.md`. `reviews/2026-12-24.md`
 - 2026-12-23 — media_monitoring: the checks before a deploy moved from the Pi to three GitHub runners on the new machine and run side by side; the find-gaps loop is stopped by the user's wish (it will move there later).
 - 2026-12-23 — find-gaps: when the Astra reviewer is at its usage limit, a fresh Opus session reviews the range (eight finished commits had waited 35 minutes for a quota); test in `test2.sh`.
 - 2026-12-23 — Harness review: find-gaps reviews no longer fail a batch for faults the base has too (96 of 160 defects; `LEFT:` lines go to the finder); `prereview.sh` runs strict Pyright on changed files. `reviews/2026-12-23.md`.
