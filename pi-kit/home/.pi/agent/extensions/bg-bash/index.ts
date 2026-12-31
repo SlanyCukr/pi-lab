@@ -79,6 +79,7 @@ import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { createBashToolDefinition, type ExtensionAPI, getAgentDir, getShellConfig } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { detachedNotice } from "./detached.ts";
 import { awayNotice } from "./away.ts";
 import { registerLoops } from "./loop.ts";
 import { type Lost, lostJobs, lostNotice } from "./lost.ts";
@@ -1129,7 +1130,12 @@ export default function (pi: ExtensionAPI) {
 			// Plain stock bash for a main-session foreground command, and on Windows
 			// (process groups and the hand-off are POSIX).
 			if (process.platform === "win32" || (!child && !background)) {
-				return withLead(() => createBashToolDefinition(ctx.cwd, options).execute(toolCallId, rest, signal, onUpdate, ctx));
+				return withLead(async () => {
+					const result: any = await createBashToolDefinition(ctx.cwd, options).execute(toolCallId, rest, signal, onUpdate, ctx);
+					const monitors = [...running].filter((job) => job.monitor && !job.terminating);
+					const notice = ctx?.hasUI ? detachedNotice(rest.command ?? "", monitors) : "";
+					return notice ? { ...result, content: [...(result.content ?? []), { type: "text", text: `\n${notice}` }] } : result;
+				});
 			}
 
 			const call: { background: boolean; autoMs: number; job?: Job; label?: string } = {

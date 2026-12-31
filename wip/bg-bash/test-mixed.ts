@@ -75,7 +75,7 @@ same("pi-bg-wait bg1; echo 'then pi-bg-wait bg2'", m({ ops: [w("bg1")], joins: [
 	fs.mkdirSync(path.join(dir, "node_modules", "@earendil-works"), { recursive: true });
 	fs.symlinkSync(piPkg, path.join(dir, "node_modules", "@earendil-works", "pi-coding-agent"));
 	fs.symlinkSync(path.join(piPkg, "node_modules", "typebox"), path.join(dir, "node_modules", "typebox"));
-	for (const f of ["away.ts", "index.ts", "loop.ts", "lost.ts", "mixed.ts"]) fs.copyFileSync(path.join(here, f), path.join(dir, f));
+	for (const f of ["away.ts", "detached.ts", "index.ts", "loop.ts", "lost.ts", "mixed.ts"]) fs.copyFileSync(path.join(here, f), path.join(dir, f));
 	const mod = await import(path.join(dir, "index.ts"));
 	const handlers: Record<string, Function[]> = {};
 	let tool: any;

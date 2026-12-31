@@ -11,7 +11,7 @@ L=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d); bad=0
 ver() { jq -r .version "$HOME/.npm-global/lib/node_modules/@agegr/pi-web/$1package.json" 2>/dev/null || echo -; }
 echo "pi $(pi --version </dev/null 2>/dev/null), pi in pi-web $(ver node_modules/@earendil-works/pi-coding-agent/) (pi-web $(ver)), pi-kit $(sed -n 's/^PI_VERSION="\([^"]*\)".*/\1/p' "$L/pi-kit/install.sh")"
 
-for t in tool-trim/test.mjs cache-ttl/test.mjs lens-replay/test.mjs compact-at/test-size.mjs arg-fixes/test.ts bg-bash/test-mixed.ts bg-bash/test-lost.ts bg-bash/test-away.ts; do
+for t in tool-trim/test.mjs cache-ttl/test.mjs lens-replay/test.mjs compact-at/test-size.mjs arg-fixes/test.ts bg-bash/test-mixed.ts bg-bash/test-lost.ts bg-bash/test-away.ts bg-bash/test-detached.ts; do
 	if timeout 120 node "$L/wip/$t" </dev/null >"$T/test" 2>&1; then echo "ok    $t"; else echo "FAIL  $t"; tail -5 "$T/test"; bad=1; fi
 done
 

@@ -290,4 +290,14 @@ ok(!namesPath("python3 ba.py; cat a.pyc a.py.bak", "/tmp/d/a.py") && !namesPath(
   ok(res("ENOENT: no such file or directory, access 'x'").content[1].text === all && res("EISDIR: illegal operation on a directory, read").content.length === 2, "added behind the error");
   ok(res("ENOENT: a file about errors", false) === undefined && res("Offset 9 is beyond end of file") === undefined && res("ENOENT: x", true, "bash") === undefined, "a good read, another error, another tool: untouched");
 }
+{
+  const make = (tools: any[]) => { const h: any = {}; extension({ on: (e: string, f: any) => { h[e] = f; }, getAllTools: () => tools } as any); return h; };
+  const plain = [{ name: "bash", parameters: { properties: { command: {}, timeout: {} } } }], bg = [{ name: "bash", parameters: { properties: { background: {} } } }];
+  const call = (h: any, input: any, hasUI: boolean) => { h.tool_call({ toolName: "bash", toolCallId: "t", input }, { cwd: D, hasUI }); return input.timeout; };
+  const h = make(plain);
+  ok(call(h, { command: "x" }, false) === 1800 && call(make(plain), { command: "x", timeout: null }, false) === 1800, "unattended, no timeout: 30 minutes");
+  ok(call(make(plain), { command: "x", timeout: 5000 }, false) === 5000 && call(make(plain), { command: "x" }, true) === undefined && call(make(bg), { command: "x" }, false) === undefined, "its own timeout, a user present, bg-bash: untouched");
+  const end = (text: string) => h.tool_result({ toolName: "bash", toolCallId: "t", isError: true, input: {}, content: [{ type: "text", text }] }, { cwd: D });
+  ok(/got 1800 s/.test(end("a\n\nCommand timed out after 1800 seconds").content[1].text) && end("Command timed out after 1800 seconds") === undefined, "the error says where the limit came from, once");
+}
 process.exit(fail);

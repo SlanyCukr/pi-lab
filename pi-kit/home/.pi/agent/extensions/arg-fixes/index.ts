@@ -75,6 +75,12 @@
  *    until one fails (`judge/02.txt`, `judge/03.txt`, `judge`, `objections.json`). 2026-12-24..27 on msa2: 450 of 8,418
  *    reads failed this way. The error now ends with the names in that folder, or in the nearest one that exists.
  *
+ * 11. A bash call without a time limit in an unattended run (`pi -p`). pi has no default, so a command that hangs holds the
+ *    agent until its own runner ends it: 2026-12-30 a browser script hung for 2 h 41 min, and the results of five finished
+ *    designers waited for it; 12-24 twice, 73 and 87 minutes. Such a call gets 30 minutes, and the error says so. Of 22,250
+ *    calls without a limit on msa2 (12-23..12-31) three others took longer, all in the crowded night of 12-24. Not where
+ *    bg-bash runs: there a slow command is handed off.
+ *
  * `tool_call` handlers may mutate `event.input` before the tool runs (no re-validation follows);
  * the assistant message in the session keeps what the model wrote, so the prompt cache is not
  * touched.
@@ -584,7 +590,10 @@ export function namesPath(command: string, path: string): boolean {
 	return new RegExp(`(?<![\\w.-])${quoted}(?![\\w-]|\\.\\w)`).test(command);
 }
 
+const UNATTENDED_TIMEOUT_S = Number(process.env.PI_BASH_DEFAULT_TIMEOUT ?? 1800);
+
 export default function (pi: ExtensionAPI) {
+	const limited = new Set<string>(); // 11: calls that got the default limit
 	// --- 9: calls of the current message, in order; `ended` once pi has their result
 	let siblings: { id: string; name: string; input: any; ended: boolean; marker?: string }[] = [];
 	let dir: string | undefined;
@@ -627,6 +636,9 @@ export default function (pi: ExtensionAPI) {
 			const listing = folderNote(event.input?.path, ctx?.cwd ?? process.cwd());
 			if (listing) return { content: [...event.content, { type: "text", text: listing }] };
 		}
+		if (limited.delete(event?.toolCallId) && event.isError && /timed out after/.test(event.content?.at(-1)?.text ?? "")) {
+			return { content: [...event.content, { type: "text", text: `The call had no timeout, so it got ${UNATTENDED_TIMEOUT_S} s. Something in it probably hangs; if it needs longer, give a timeout.` }] };
+		}
 		const note = pathNotes.get(event?.toolCallId);
 		if (note === undefined) return undefined;
 		pathNotes.delete(event.toolCallId);
@@ -653,6 +665,11 @@ export default function (pi: ExtensionAPI) {
 		if (event.toolName === "bash") {
 			const note = fixPgrepSelfMatch(input);
 			if (note !== undefined && typeof event.toolCallId === "string") pathNotes.set(event.toolCallId, note);
+			const handsOff = pi.getAllTools?.().some((t: any) => t.name === "bash" && t.parameters?.properties?.background);
+			if (ctx?.hasUI === false && UNATTENDED_TIMEOUT_S > 0 && typeof input.timeout !== "number" && !handsOff) {
+				input.timeout = UNATTENDED_TIMEOUT_S;
+				limited.add(event.toolCallId);
+			}
 			waitForSiblings(event.toolCallId, input);
 			return undefined;
 		}

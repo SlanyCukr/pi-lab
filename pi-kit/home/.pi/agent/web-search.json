@@ -1,9 +1,17 @@
 {
   "webSearch": {
-    "allowedProviders": ["openai", "exa"]
+    "allowedProviders": [
+      "openai",
+      "exa"
+    ]
   },
   "tools": {
-    "sourceCheck": { "enabled": false },
-    "getSearchContent": { "enabled": false }
-  }
+    "sourceCheck": {
+      "enabled": false
+    },
+    "getSearchContent": {
+      "enabled": false
+    }
+  },
+  "openaiSearchModel": "gpt-6-luna"
 }
