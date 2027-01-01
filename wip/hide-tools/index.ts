@@ -12,5 +12,4 @@ export default function (pi: ExtensionAPI) {
 		if (next.length !== active.length) pi.setActiveTools(next);
 	};
 	pi.on("session_start", hide);
-	pi.on("session_switch", hide);
 }

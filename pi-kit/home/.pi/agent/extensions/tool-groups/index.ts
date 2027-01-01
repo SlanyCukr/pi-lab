@@ -477,7 +477,8 @@ export default function (pi: ExtensionAPI) {
 		},
 	};
 	// At load: /reload redraws the transcript (bash rows included) before session_start.
-	pi.events.on(BASH, (peer: BashPeer) => {
+	pi.events.on(BASH, (data) => {
+		const peer = data as BashPeer;
 		api.adoptBash(peer);
 		peer.connect(api);
 	});

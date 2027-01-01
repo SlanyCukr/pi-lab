@@ -1,0 +1,21 @@
+{
+  // For the editor check (pi-lens) of the extensions in wip/: without it every import of node:* or pi counts as a blocker.
+  // The types come from the globally installed pi; nothing is built.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "typeRoots": ["../.npm-global/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/@types"],
+    "types": ["node"],
+    "paths": {
+      "@earendil-works/pi-coding-agent": ["../.npm-global/lib/node_modules/@earendil-works/pi-coding-agent"],
+      "@earendil-works/*": ["../.npm-global/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/*"],
+      "typebox": ["../.npm-global/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/typebox"]
+    }
+  },
+  "include": ["wip/*/*.ts", "update-lab/*.ts"]
+}

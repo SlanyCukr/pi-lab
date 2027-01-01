@@ -80,7 +80,7 @@ import { fileURLToPath } from "node:url";
 import { createBashToolDefinition, type ExtensionAPI, getAgentDir, getShellConfig } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { detachedNotice } from "./detached.ts";
-import { awayNotice } from "./away.ts";
+import { awayNotice, reviewPoints } from "./away.ts";
 import { registerLoops } from "./loop.ts";
 import { type Lost, lostJobs, lostNotice } from "./lost.ts";
 import { splitMixed } from "./mixed.ts";
@@ -312,7 +312,7 @@ export default function (pi: ExtensionAPI) {
 	// what a run that no user waits for has to know about its answer; a stale ctx throws
 	const away = (): string => {
 		try {
-			return lastCtx?.hasUI ? awayNotice(lastCtx.sessionManager.getBranch(), Date.now(), AWAY_MS) : "";
+			return lastCtx?.hasUI ? awayNotice(lastCtx.sessionManager.getBranch(), Date.now(), AWAY_MS, reviewPoints(lastCtx.cwd)) : "";
 		} catch {
 			return "";
 		}

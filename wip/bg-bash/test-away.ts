@@ -1,6 +1,8 @@
 // Run: node test-away.ts [<session.jsonl> [<line>]] (Node >= 23 strips the types); with a file: the notice after that line
-import { readFileSync } from "node:fs";
-import { awayNotice } from "./away.ts";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { awayNotice, reviewPoints } from "./away.ts";
 if (process.argv[2]) {
 	const entries = readFileSync(process.argv[2], "utf8").split("\n").filter(Boolean).map((l: string) => JSON.parse(l)).slice(0, Number(process.argv[3] ?? Infinity));
 	const t = performance.now();
@@ -22,4 +24,17 @@ ok(say(three.filter((_, i) => i !== 3), 40) === "", "two answers: not yet");
 ok(say([...three, user(41), answer(42)], 90) === "", "he wrote again");
 ok(say([], 40) === "" && say([event(1), answer(2), answer(3), answer(4)], 90) === "", "no user message at all");
 ok(say(three, 40).length < 620, `length ${say(three, 40).length}`);
+const cwd = mkdtempSync(join(tmpdir(), "away-"));
+ok(reviewPoints(cwd) === "", "no reviews folder");
+mkdirSync(join(cwd, "reviews"));
+const review = (day: string, text: string) => writeFileSync(join(cwd, "reviews", day), text);
+review("2026-12-30.md", "# x\n\n## Needs you\n1. **Old point.** a\n");
+review("changes.md", "## Needs you\n1. **Not a review.**\n");
+review("2026-12-31.md", "1. **Not this.**\n## Needs you\n1. **Sign in again:** open `pi`\n   **not a title**\n2. **Change the password.** x\n\n## Later\n1. **Nor this.**\n");
+const points = reviewPoints(cwd);
+ok(/2026-12-31\.md/.test(points) && /\(1\) Sign in again; \(2\) Change the password\. Name/.test(points), "the newest review's titles, only from its section");
+ok(awayNotice(three, Date.parse(at(40)), 30 * 60_000, points).endsWith("before he says so.)"), "told inside the note");
+ok(awayNotice(three, Date.parse(at(29)), 30 * 60_000, points) === "", "not while he is around");
+review("2027-01-01.md", "# x\n\nNothing open.\n");
+ok(reviewPoints(cwd) === "", "the newest review leaves nothing to him");
 process.exit(fail);
