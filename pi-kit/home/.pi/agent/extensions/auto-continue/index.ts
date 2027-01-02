@@ -24,7 +24,7 @@ const MAX_READ_ONLY_PER_PROMPT = 1;
 const LOG = join(dirname(fileURLToPath(import.meta.url)), "auto-continue.jsonl");
 
 const NUDGE =
-	"Auto mode: go with your pick and do it now. Stop only for a production write, an irreversible or destructive action, spending money, or input only the user has; then end with that one decision.";
+	"Auto mode (sent by a program, the user has not answered): go with your pick and do it now. It stays your pick: no brief, file or answer calls it the user's choice. Stop only for a production write, an irreversible or destructive action, spending money, or input only the user has; then end with that one decision.";
 const NUDGE_QUESTION =
 	"Auto mode: the user asked a question, so do only the read-only part of your pick now (look, check, measure, search) and then answer. Do not change files or state; if a fix is needed, name it in the answer.";
 

@@ -1,7 +1,8 @@
-# History before 2026-12-27
+# History before 2026-12-28
 
 Older lines of the History section of `REPORT.md`, unchanged and in their order there.
 
+- 2026-12-27 — Harness review: after a restart a session is told which background commands ended with it (`bg-bash`; 7 restarts, 19 commands, never told); a failed `read` names the files in the folder (`arg-fixes`; 41 and 102 reads became 8 and 7). `reviews/2026-12-27.md`.
 - 2026-12-26 — Harness review: calls of one message that depend on each other run in order (`arg-fixes`; 193 failures in 2 days on msa2); headless runs use the 5-minute cache (`cache-ttl`, about $34 a day there); `release.sh` names a hand-written READY. `reviews/2026-12-26.md`
 - 2026-12-25 — Harness review: a session-long monitor wakes the main session at most every 5 minutes (241 of its 326 runs were single queue lines, $42.9 of $74); the box's permission fix covers its new scripts. `reviews/2026-12-25.md`
 - 2026-12-24 — Grok: `xai` signed in with the user's subscription (`/login`), models `grok-4.3` to `grok-4.7`. New own extension `x-search` (dev `wip/x-search/`): adds xAI's hosted `x_search` to every `xai` request and drops the hosted call that pi took for a local tool ("Tool x_keyword_search not found"). Tested: real posts with likes and links, 46 s. Reads X only, cannot post. Rollback: delete `~/.pi/agent/extensions/x-search`.
